@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="card">
+  <div class="flex flex-col lg:flex-row gap-3 lg:items-center px-4 py-2.5 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white">لاگ رویدادها</h3>
+      <p class="text-xs text-muted mt-0.5">قطع و وصل، تغییر پورت و تغییر DNS — ۱۰۰۰ رویداد آخر</p>
+    </div>
+    <div class="flex gap-2 lg:ms-auto flex-wrap">
+      <select id="f-kind" class="inp w-40">
+        <option value="">همه رویدادها</option>
+        <option value="down">قطع اتصال</option>
+        <option value="up">اتصال برقرار</option>
+        <option value="degraded">افت کیفیت</option>
+        <option value="quality_ok">بازگشت کیفیت</option>
+        <option value="port_opened">باز شدن پورت</option>
+        <option value="port_closed">بسته شدن پورت</option>
+        <option value="dns_changed">تغییر DNS</option>
+      </select>
+      <input id="f-search" class="inp w-48" placeholder="جستجو در آدرس…">
+      <a href="/api/events/export.csv" class="btn btn-ghost">دریافت CSV</a>
+    </div>
+  </div>
+  <div class="overflow-x-auto max-h-[36rem] overflow-y-auto">
+    <table class="tbl">
+      <thead><tr><th>رویداد</th><th>تارگت</th><th>آدرس</th><th>زمان</th><th>مدت / جزئیات</th></tr></thead>
+      <tbody id="events-tbody"><tr><td colspan="5" class="text-center text-muted py-6">—</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KIND_ROW = {
+  down:  ['✂️ قطع اتصال', 'text-bad'],
+  up:    ['✅ اتصال برقرار', 'text-ok'],
+  degraded:    ['📉 افت کیفیت', 'text-warn'],
+  quality_ok:  ['📈 بازگشت کیفیت', 'text-ok'],
+  port_opened: ['🔓 پورت باز شد', 'text-warn'],
+  port_closed: ['🔒 پورت بسته شد', 'text-warn'],
+  dns_changed: ['🌐 تغییر IP دامنه', 'text-accent'],
+};
+
+let allEvents = [];
+
+async function saveNote(e, evId) {
+  const note = prompt('یادداشت روی این رویداد (مثلاً علت قطعی):', e.note || '');
+  if (note === null) return;
+  try {
+    await api(`/api/events/${evId}/note`, { method: 'POST', body: JSON.stringify({ note }) });
+    e.note = note.trim() || null;
+    render();
+    toast('یادداشت ذخیره شد', 'ok');
+  } catch (err) { toast(err.message, 'bad'); }
+}
+
+function render() {
+  const kind = document.getElementById('f-kind').value;
+  const q = document.getElementById('f-search').value.trim().toLowerCase();
+  const list = allEvents.filter(e =>
+    (!kind || e.kind === kind) &&
+    (!q || (e.target_address || '').toLowerCase().includes(q) || (e.target_name || '').toLowerCase().includes(q))
+  );
+  const tb = document.getElementById('events-tbody');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-6">رویدادی مطابق فیلتر نیست.</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map((e, i) => {
+    const [label, color] = KIND_ROW[e.kind] || [e.kind, ''];
+    const detail = e.kind === 'down'
+      ? (e.duration_sec != null ? `مدت قطعی: ${faDuration(e.duration_sec)}` : 'قطع ادامه دارد…')
+      : (e.detail || '');
+    return `
+    <tr>
+      <td class="${color} font-semibold whitespace-nowrap">${label}</td>
+      <td>${esc(e.target_name || '—')}</td>
+      <td class="num text-slate-400">${esc(e.target_address || '—')}</td>
+      <td class="num text-slate-300 whitespace-nowrap">${faDate(e.ts)}</td>
+      <td class="text-xs text-muted">
+        ${esc(detail)}
+        ${e.note ? `<div class="mt-1 text-accent">📝 ${esc(e.note)}</div>` : ''}
+        <button class="btn btn-ghost btn-sm mt-1" data-note="${i}">📝 یادداشت</button>
+      </td>
+    </tr>`;
+  }).join('');
+  tb.querySelectorAll('[data-note]').forEach(btn =>
+    btn.addEventListener('click', () => saveNote(list[parseInt(btn.dataset.note)], list[parseInt(btn.dataset.note)].id)));
+}
+
+async function load() {
+  const { events } = await api('/api/events?limit=1000');
+  allEvents = events;
+  render();
+}
+
+document.getElementById('f-kind').addEventListener('change', render);
+document.getElementById('f-search').addEventListener('input', () => render());
+
+onWS('event', () => load());
+
+load();
+</script>
+{% endblock %}

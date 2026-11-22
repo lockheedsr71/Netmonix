@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>وضعیت سرویس‌ها — NetMoniX</title>
+<link rel="stylesheet" href="/static/css/tailwind.min.css?v=3">
+<link rel="stylesheet" href="/static/css/app.css?v=3">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>">
+</head>
+<body class="bg-bg0 text-slate-200 font-sans min-h-screen">
+
+<div class="max-w-3xl mx-auto px-5 py-10">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-white">وضعیت سرویس‌ها</h1>
+      <p class="text-sm text-muted mt-1">به‌روزرسانی خودکار هر ۱۰ ثانیه</p>
+    </div>
+    <div class="flex items-center gap-2 text-sm">
+      <span id="summary" class="text-slate-400"></span>
+      <span id="pulse" class="w-2 h-2 rounded-full bg-ok animate-pulseSoft"></span>
+    </div>
+  </div>
+
+  <div class="card divide-y divide-line/60" id="targets">
+    <div class="px-5 py-6 text-sm text-muted">در حال بارگذاری…</div>
+  </div>
+
+  <p class="text-center text-xs text-muted mt-6">Powered by NetMoniX</p>
+</div>
+
+<script>
+const faNum = (n) => n == null || n === '' ? '—' : Number(n).toLocaleString('fa-IR');
+const faTime = (ts) => ts
+  ? new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(ts * 1000))
+  : '—';
+
+function badge(state) {
+  const map = {
+    up: ['badge-up', 'فعال'],
+    down: ['badge-down', 'قطع'],
+    paused: ['badge-paused', 'مکث'],
+    unknown: ['badge-unknown', 'نامشخص'],
+  };
+  const [cls, label] = map[state] || ['badge-unknown', state];
+  return `<span class="badge ${cls}"><span class="dot"></span>${label}</span>`;
+}
+
+async function load() {
+  try {
+    const d = await fetch('/api/public/status').then(r => r.json());
+    const s = d.summary;
+    document.getElementById('summary').textContent =
+      `${faNum(s.up)} فعال از ${faNum(s.total)}`;
+    document.getElementById('pulse').className =
+      s.down > 0 ? 'w-2 h-2 rounded-full bg-bad animate-pulseSoft' : 'w-2 h-2 rounded-full bg-ok animate-pulseSoft';
+
+    const box = document.getElementById('targets');
+    if (!d.targets.length) {
+      box.innerHTML = '<div class="px-5 py-6 text-sm text-muted">تارگتی تعریف نشده است.</div>';
+      return;
+    }
+    box.innerHTML = d.targets.map(t => `
+      <div class="px-5 py-3.5 flex items-center gap-3">
+        ${badge(t.state)}
+        <div class="flex-1 min-w-0">
+          <div class="font-semibold text-white text-sm truncate">${t.name}</div>
+          ${t.group ? `<div class="text-xs text-muted mt-0.5">${t.group}</div>` : ''}
+        </div>
+        <div class="text-xs text-muted">آپ‌تایم ۲۴س: <span class="${t.uptime_24h == null ? '' : t.uptime_24h >= 99 ? 'text-ok' : t.uptime_24h >= 95 ? 'text-warn' : 'text-bad'}">${t.uptime_24h == null ? '—' : faNum(t.uptime_24h) + '٪'}</span></div>
+        <div class="text-xs text-muted mono">${faTime(t.last_check)}</div>
+      </div>`).join('');
+  } catch (e) { /* دوره بعد */ }
+}
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

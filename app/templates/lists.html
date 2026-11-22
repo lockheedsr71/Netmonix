@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-3">
+  <!-- لیست‌ها -->
+  <div class="card p-3.5 xl:col-span-1">
+    <h3 class="font-bold text-white mb-2 text-sm">لیست‌های من</h3>
+    <div class="flex gap-1.5 mb-3">
+      <input id="new-list-name" class="inp" placeholder="نام لیست جدید…">
+      <button id="btn-new-list" class="btn btn-primary btn-sm shrink-0">＋</button>
+    </div>
+    <div id="lists-box" class="space-y-1"></div>
+  </div>
+
+  <!-- آیتم‌های لیست انتخابی -->
+  <div class="card xl:col-span-2">
+    <div class="flex flex-col lg:flex-row gap-2 lg:items-end px-4 py-2.5 border-b border-line">
+      <div class="flex-1">
+        <h3 class="font-bold text-white text-sm" id="cur-list-name">یک لیست انتخاب کنید</h3>
+        <p class="text-[.68rem] text-muted">هر مقصد با پورت/سرویس دلخواهش مانیتور می‌شود — نتایج زنده</p>
+      </div>
+      <div class="flex gap-1.5">
+        <button id="btn-sync" class="btn btn-ghost btn-sm" title="همگام‌سازی تارگت‌ها و پورت‌ها">↻ sync</button>
+        <button id="btn-del-list" class="btn btn-danger btn-sm">🗑 لیست</button>
+      </div>
+    </div>
+
+    <!-- فرم افزودن آیتم -->
+    <div class="grid grid-cols-2 lg:grid-cols-6 gap-1.5 px-4 py-2 border-b border-line text-[.72rem]">
+      <input id="it-address" class="inp mono col-span-2" placeholder="دامنه یا IP" dir="ltr">
+      <input id="it-label" class="inp" placeholder="نام (اختیاری)">
+      <select id="it-kind" class="inp">
+        <option value="domain">دامنه</option>
+        <option value="internet_ip">IP اینترنتی</option>
+        <option value="host">میزبان LAN</option>
+      </select>
+      <input id="it-ports" class="inp mono" placeholder="پورت‌ها: 80,443" dir="ltr">
+      <button id="btn-add-item" class="btn btn-primary btn-sm">＋ افزودن</button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="tbl">
+        <thead>
+          <tr><th>وضعیت</th><th>مقصد</th><th>نوع</th><th>پورت‌های سرویس</th><th>تاخیر</th><th>فاصله</th><th></th></tr>
+        </thead>
+        <tbody id="items-tbody"><tr><td colspan="7" class="text-center text-muted py-8">—</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let curList = null;
+let listCache = [];
+
+// ---------- لیست‌ها ----------
+function renderLists() {
+  const box = document.getElementById('lists-box');
+  if (!listCache.length) {
+    box.innerHTML = '<div class="text-muted text-xs text-center py-4">لیستی نیست — بسازید.</div>';
+    return;
+  }
+  box.innerHTML = listCache.map(l => `
+    <button data-list="${l.id}" class="w-full text-right px-3 py-2 rounded-xl border text-sm transition-colors
+      ${curList === l.id ? 'nav-active' : 'border-line hover:bg-white/5 text-slate-300'}">
+      <div class="flex items-center justify-between">
+        <span class="font-semibold">${esc(l.name)}</span>
+        <span class="text-[.65rem] text-muted">${faNum(l.items_count)} آیتم</span>
+      </div>
+    </button>`).join('');
+  box.querySelectorAll('[data-list]').forEach(b => b.addEventListener('click', () => {
+    curList = parseInt(b.dataset.list);
+    renderLists();
+    loadItems();
+  }));
+}
+
+async function loadLists() {
+  const { lists } = await api('/api/lists');
+  listCache = lists;
+  if (curList && !lists.some(l => l.id === curList)) curList = null;
+  if (!curList && lists.length) curList = lists[0].id;
+  renderLists();
+  if (curList) loadItems();
+}
+
+document.getElementById('btn-new-list').addEventListener('click', async () => {
+  const name = document.getElementById('new-list-name').value.trim();
+  if (!name) return toast('نام لیست را وارد کنید', 'info');
+  const r = await api('/api/lists', { method: 'POST', body: JSON.stringify({ name }) });
+  document.getElementById('new-list-name').value = '';
+  curList = r.id;
+  await loadLists();
+  toast('لیست ساخته شد', 'ok');
+});
+
+document.getElementById('btn-del-list').addEventListener('click', async () => {
+  if (!curList) return;
+  if (!confirm('حذف این لیست و همه تارگت‌های ساخته‌شده از آن؟')) return;
+  await api(`/api/lists/${curList}`, { method: 'DELETE' });
+  curList = null;
+  await loadLists();
+  document.getElementById('items-tbody').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-8">—</td></tr>';
+  toast('لیست حذف شد', 'ok');
+});
+
+// ---------- آیتم‌ها ----------
+const KIND_FA = { domain: 'دامنه', internet_ip: 'IP اینترنتی', host: 'LAN' };
+const PORT_BADGE = { open: ['badge-up', 'باز'], closed: ['badge-down', 'بسته'], unknown: ['badge-unknown', '؟'] };
+
+function itemRow(it) {
+  const ports = (it.ports_state || []).map(p => {
+    const [cls, lbl] = PORT_BADGE[p.state] || PORT_BADGE.unknown;
+    return `<span class="badge ${cls}"><span class="dot"></span>${faNum(p.port)} ${lbl}</span>`;
+  }).join(' ') || '<span class="text-muted">—</span>';
+  return `
+  <tr>
+    <td>${stateBadge(it.state === 'paused' ? 'unknown' : it.state)}</td>
+    <td>
+      <a href="/targets/${it.target_id}" class="font-semibold text-white hover:text-accent">${esc(it.label)}</a>
+      <div class="text-[.65rem] text-muted num">${esc(it.address)}</div>
+    </td>
+    <td class="text-xs text-slate-400">${KIND_FA[it.kind] || it.kind}</td>
+    <td class="flex flex-wrap gap-1 py-1">${ports}</td>
+    <td class="num">${latStr(it.latency_ms)}</td>
+    <td class="num text-xs text-slate-400">${faNum(it.interval_sec)}s</td>
+    <td><button class="btn btn-danger btn-sm" data-del-item="${it.item_id}" title="حذف">🗑</button></td>
+  </tr>`;
+}
+
+async function loadItems() {
+  if (!curList) return;
+  const l = listCache.find(x => x.id === curList);
+  document.getElementById('cur-list-name').textContent = l ? l.name : '…';
+  const { items } = await api(`/api/lists/${curList}/items`);
+  const tb = document.getElementById('items-tbody');
+  if (!items.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-8">مقصدی نیست — از فرم بالا اضافه کنید.</td></tr>';
+    return;
+  }
+  tb.innerHTML = items.map(itemRow).join('');
+  tb.querySelectorAll('[data-del-item]').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('حذف این مقصد و تارگت مرتبطش؟')) return;
+    await api(`/api/lists/${curList}/items/${btn.dataset.delItem}`, { method: 'DELETE' });
+    loadItems(); loadLists();
+  }));
+}
+
+document.getElementById('btn-add-item').addEventListener('click', async () => {
+  if (!curList) return toast('اول یک لیست بسازید یا انتخاب کنید', 'info');
+  const address = document.getElementById('it-address').value.trim();
+  if (!address) return toast('دامنه یا IP را وارد کنید', 'info');
+  try {
+    await api(`/api/lists/${curList}/items`, {
+      method: 'POST',
+      body: JSON.stringify({
+        address,
+        label: document.getElementById('it-label').value.trim(),
+        kind: document.getElementById('it-kind').value,
+        ports: document.getElementById('it-ports').value.trim(),
+      }),
+    });
+    document.getElementById('it-address').value = '';
+    document.getElementById('it-label').value = '';
+    toast('مقصد اضافه و مانیتور شد', 'ok');
+    loadItems(); loadLists();
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+document.getElementById('btn-sync').addEventListener('click', async () => {
+  if (!curList) return;
+  const r = await api(`/api/lists/${curList}/sync`, { method: 'POST' });
+  toast(`همگام شد: ${faNum(r.created)} جدید، ${faNum(r.kept)} موجود`, 'ok');
+  loadItems();
+});
+
+// ---------- زنده ----------
+onWS('target_state', (m) => { if (curList) loadItems(); });
+onWS('event', (m) => {
+  const k = m.event.kind || '';
+  if ((k.startsWith('port_')) && curList) loadItems();
+});
+setInterval(() => { if (curList) loadItems(); }, 15000);  // fallback
+
+loadLists();
+</script>
+{% endblock %}

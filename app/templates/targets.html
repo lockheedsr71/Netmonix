@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="grid grid-cols-1 xl:grid-cols-4 gap-4">
+  <!-- فرم افزودن -->
+  <div class="card p-5 h-fit">
+    <h3 class="font-bold text-white mb-1">افزودن تارگت جدید</h3>
+    <p class="text-xs text-muted mb-4">سیستم داخلی، IP اینترنتی یا دامنه</p>
+    <div class="space-y-3">
+      <div>
+        <label class="text-xs text-muted block mb-1">نوع</label>
+        <select id="t-kind" class="inp">
+          <option value="host">سیستم شبکه (LAN)</option>
+          <option value="internet_ip">IP اینترنتی</option>
+          <option value="domain">دامنه اینترنتی</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">آدرس</label>
+        <input id="t-address" class="inp mono" placeholder="192.168.1.1 یا example.com" dir="ltr">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">نام (اختیاری)</label>
+        <input id="t-name" class="inp" placeholder="مثلاً روتر اصلی">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">گروه (اختیاری)</label>
+        <input id="t-group" class="inp" placeholder="مثلاً زیرساخت" list="group-list">
+        <datalist id="group-list"></datalist>
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">فاصله بررسی (ثانیه)</label>
+        <input id="t-interval" type="number" class="inp mono" value="15" min="5" max="3600">
+      </div>
+      <button id="btn-add" class="btn btn-primary w-full">افزودن به مانیتورینگ</button>
+    </div>
+    <div class="mt-5 pt-4 border-t border-line text-xs text-muted space-y-1.5">
+      <p>• سیستم‌های کشف‌شده در <a href="/discovery" class="text-accent hover:underline">اسکن شبکه</a> با یک کلیک اضافه می‌شوند.</p>
+      <p>• برای دامنه‌ها تغییر IP نیز رصد می‌شود.</p>
+    </div>
+  </div>
+
+  <!-- جدول تارگت‌ها -->
+  <div class="card xl:col-span-3">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+      <div>
+        <h3 class="font-bold text-white">تارگت‌های مانیتورشده</h3>
+        <p class="text-xs text-muted mt-0.5">وضعیت به‌صورت زنده از WebSocket به‌روز می‌شود</p>
+      </div>
+      <div class="flex gap-2 items-center">
+        <select id="group-filter" class="inp w-40" onchange="renderTargets(allTargets)">
+          <option value="">همه گروه‌ها</option>
+        </select>
+        <span id="targets-count" class="text-xs text-muted"></span>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>وضعیت</th>
+            <th>نام</th>
+            <th>آدرس</th>
+            <th>نوع</th>
+            <th>آخرین تاخیر</th>
+            <th>IP حل‌شده</th>
+            <th>آخرین بررسی</th>
+            <th>فاصله</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="targets-tbody">
+          <tr><td colspan="10" class="text-center text-muted py-10">تارگتی وجود ندارد — از فرم کنار یا از صفحه اسکن اضافه کنید.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const KIND_LABEL = { host: 'LAN', internet_ip: 'اینترنت', domain: 'دامنه' };
+let allTargets = [];
+let knownGroups = new Set();
+
+const GROUP_COLORS = ['bg-cyan-400/10 text-accent', 'bg-indigo-400/10 text-indigo-300', 'bg-amber-400/10 text-amber-300', 'bg-rose-400/10 text-rose-300', 'bg-emerald-400/10 text-emerald-300'];
+function groupColor(g) {
+  let h = 0;
+  for (const ch of g) h = (h * 31 + ch.charCodeAt(0)) & 0x7fffffff;
+  return GROUP_COLORS[h % GROUP_COLORS.length];
+}
+function groupBadge(g) {
+  if (!g) return '';
+  return `<span class="px-2 py-0.5 rounded-md ${groupColor(g)} text-xs">${esc(g)}</span>`;
+}
+
+function groupBadge(t) {
+  if (!t.group) return `<button class="text-xs text-muted hover:text-accent" onclick="promptGroup(${t.id}, '')">+ گروه</button>`;
+  return `<button onclick="promptGroup(${t.id}, '${esc(t.group)}')" title="تغییر گروه"><span class="px-2 py-0.5 rounded-md ${groupColor(t.group)} text-xs">${esc(t.group)}</span></button>`;
+}
+
+function promptGroup(id, current) {
+  const g = prompt('گروه تارگت (خالی = بدون گروه):', current || '');
+  if (g === null) return;
+  setGroup(id, g.trim());
+}
+
+function targetRow(t) {
+  const detailHref = `/targets/${t.id}`;
+  return `
+  <tr data-id="${t.id}">
+    <td>${stateBadge(t.state, !t.enabled)}</td>
+    <td class="font-semibold text-white"><a href="${detailHref}" class="hover:text-accent transition-colors">${esc(t.name || t.address)}</a></td>
+    <td class="num">${esc(t.address)}</td>
+    <td><span class="px-2 py-0.5 rounded-md bg-white/5 border border-line text-xs">${KIND_LABEL[t.kind] || t.kind}</span></td>
+    <td>${groupBadge(t)}</td>
+    <td class="num">${latStr(t.last_latency)}</td>
+    <td class="num text-slate-400">${t.kind === 'domain' ? esc(t.last_ip || '—') : '—'}</td>
+    <td class="text-xs text-muted">${t.last_check ? faTime(t.last_check, true) : '—'}</td>
+    <td class="text-xs text-muted mono">${faNum(t.interval_sec)}s</td>
+    <td>
+      <div class="flex gap-1.5 justify-end">
+        <button class="btn btn-ghost btn-sm" onclick="checkNow(${t.id})">چک فوری</button>
+        <button class="btn btn-ghost btn-sm" onclick="togglePause(${t.id}, ${t.enabled})">${t.enabled ? 'مکث' : 'ادامه'}</button>
+        <button class="btn btn-danger btn-sm" onclick="delTarget(${t.id}, '${esc(t.name || t.address)}')">حذف</button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+async function loadTargets() {
+  const { targets } = await api('/api/targets');
+  allTargets = targets;
+  // گروه‌های شناخته‌شده
+  const groups = new Set(targets.filter(t => t.group).map(t => t.group));
+  const filter = document.getElementById('group-filter');
+  const cur = filter.value;
+  filter.innerHTML = '<option value="">همه گروه‌ها</option>' +
+    [...groups].map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  filter.value = cur;
+  knownGroups = groups;
+  document.getElementById('group-list').innerHTML =
+    [...groups].map(g => `<option value="${esc(g)}">`).join('');
+  renderTargets(targets);
+}
+
+function renderTargets(targets) {
+  const fg = document.getElementById('group-filter').value;
+  const visible = targets.filter(t => !fg || t.group === fg);
+  document.getElementById('targets-count').textContent =
+    `${faNum(visible.length)} تارگت${fg ? ` از ${faNum(targets.length)}` : ''}`;
+  const tb = document.getElementById('targets-tbody');
+  if (!visible.length) {
+    tb.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-10">تارگتی وجود ندارد — از فرم کنار یا از صفحه اسکن اضافه کنید.</td></tr>';
+    return;
+  }
+  tb.innerHTML = visible.map(targetRow).join('');
+}
+
+function updateRow(t) {
+  const row = document.querySelector(`tr[data-id="${t.id}"]`);
+  if (row) row.outerHTML = targetRow(t);
+}
+
+// ---------- عملیات ----------
+document.getElementById('btn-add').addEventListener('click', async () => {
+  const kind = document.getElementById('t-kind').value;
+  const address = document.getElementById('t-address').value.trim();
+  const name = document.getElementById('t-name').value.trim();
+  const group = document.getElementById('t-group').value.trim();
+  const interval_sec = parseInt(document.getElementById('t-interval').value) || 15;
+  if (!address) return toast('آدرس را وارد کنید', 'info');
+  try {
+    await api('/api/targets', { method: 'POST', body: JSON.stringify({ kind, address, name, group, interval_sec }) });
+    toast('تارگت اضافه شد — اولین بررسی در جریان است', 'ok');
+    document.getElementById('t-address').value = '';
+    document.getElementById('t-name').value = '';
+    document.getElementById('t-group').value = '';
+    loadTargets();
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+async function checkNow(id) {
+  try {
+    const { target } = await api(`/api/targets/${id}/check-now`, { method: 'POST' });
+    updateRow(target);
+    toast(`بررسی انجام شد: ${target.address} — ${target.state === 'up' ? 'متصل' : target.state === 'down' ? 'قطع' : 'نامشخص'}`,
+          target.state === 'up' ? 'ok' : 'bad');
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+async function togglePause(id, enabled) {
+  try {
+    await api(`/api/targets/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled: !enabled }) });
+    loadTargets();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+async function delTarget(id, name) {
+  if (!confirm(`تارگت «${name}» و تمام تاریخچه‌اش حذف شود؟`)) return;
+  try {
+    await api(`/api/targets/${id}`, { method: 'DELETE' });
+    toast('تارگت حذف شد', 'ok');
+    loadTargets();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+async function setGroup(id, group) {
+  try {
+    await api(`/api/targets/${id}`, { method: 'PATCH', body: JSON.stringify({ group }) });
+    toast(group ? `گروه تغییر کرد: ${group}` : 'از گروه حذف شد', 'ok');
+    loadTargets();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+// ---------- WS ----------
+onWS('target_state', (m) => {
+  updateRow({ ...m, interval_sec: null, last_check: m.ts });
+  loadTargets();  // ساده و مطمئن
+});
+onWS('metric', (m) => {
+  const row = document.querySelector(`tr[data-id="${m.target_id}"] .num`);
+  if (row) row.textContent = latStr(m.latency_ms);
+});
+
+loadTargets();
+</script>
+{% endblock %}

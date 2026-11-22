@@ -1,0 +1,367 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- خلاصه -->
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+  <div class="card stat-card"><div class="stat-label">دامنه‌های تحت رصد</div><div id="s-total" class="stat-value text-white">—</div></div>
+  <div class="card stat-card"><div class="stat-label">سالم (بیش از ۷ روز)</div><div id="s-ok" class="stat-value text-ok">—</div></div>
+  <div class="card stat-card"><div class="stat-label">نزدیک انقضا (≤ ۷ روز)</div><div id="s-warn" class="stat-value text-warn">—</div></div>
+  <div class="card stat-card"><div class="stat-label">بحرانی / منقضی (≤ ۳ روز)</div><div id="s-crit" class="stat-value text-bad">—</div></div>
+</div>
+
+<!-- افزودن دامنه -->
+<div class="card p-3.5">
+  <div class="flex flex-col lg:flex-row gap-2 lg:items-end">
+    <div class="flex-1">
+      <label class="text-xs text-muted block mb-1">دامنه جدید برای رصد گواهی</label>
+      <input id="ssl-domain" class="inp mono" placeholder="مثال: example.com" dir="ltr">
+    </div>
+    <div class="w-48">
+      <label class="text-xs text-muted block mb-1">نام (اختیاری)</label>
+      <input id="ssl-name" class="inp" placeholder="دلخواه">
+    </div>
+    <button id="btn-ssl-add" class="btn btn-primary">＋ افزودن و چک</button>
+  </div>
+</div>
+
+<!-- جدول گواهی‌ها -->
+<div class="card">
+  <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white">گواهی‌های SSL</h3>
+      <p class="text-xs text-muted mt-0.5">تمام تارگت‌های دامنه — چک دوره‌ای هر ۶ ساعت (قابل تنظیم)؛ هشدار در ۷ و ۳ روز مانده به انقضا</p>
+    </div>
+    <button id="btn-refresh" class="btn btn-ghost btn-sm">↻ چک همه</button>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead>
+        <tr><th>وضعیت</th><th>دامنه</th><th>صادرکننده</th><th>اعتبار تا</th><th>گواهی</th><th>ثبت دامنه</th><th>آخرین چک</th><th></th></tr>
+      </thead>
+      <tbody id="certs-tbody"><tr><td colspan="8" class="text-center text-muted py-10">—</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- رصد DNS -->
+<div class="card">
+  <div class="flex items-center justify-between px-4 py-2.5 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white text-sm">رصد DNS — مقایسه ۳ resolver</h3>
+      <p class="text-[.68rem] text-muted">system + Cloudflare DoH + dns.google — ناهماهنگی = احتمال تحریف/فیلترینگ</p>
+    </div>
+    <button id="btn-dns-refresh" class="btn btn-ghost btn-sm">↻ چک همه</button>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead><tr><th>وضعیت</th><th>دامنه</th><th>پاسخ سیستم</th><th>Cloudflare</th><th>dns.google</th><th></th></tr></thead>
+      <tbody id="dns-tbody"><tr><td colspan="6" class="text-center text-muted py-6">—</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ابزار Reverse IP -->
+<div class="card p-3.5">
+  <h3 class="font-bold text-white text-sm mb-2">ابزار Reverse IP — دامنه‌های میزبانی‌شده روی یک سرور</h3>
+  <div class="flex gap-1.5">
+    <input id="rip-ip" class="inp mono flex-1" placeholder="IP سرور هاست… مثال: 104.16.132.229" dir="ltr">
+    <button id="btn-rip" class="btn btn-primary">🔍 جستجو</button>
+  </div>
+  <div id="rip-result" class="mt-2 hidden">
+    <div class="flex items-center justify-between mb-1.5">
+      <span id="rip-count" class="text-xs text-muted"></span>
+      <button id="btn-rip-addall" class="btn btn-primary btn-sm">＋ افزودن همه به رصد SSL</button>
+    </div>
+    <div class="overflow-x-auto max-h-80 overflow-y-auto">
+      <table class="tbl">
+        <thead><tr><th>#</th><th>دامنه</th><th>DNS فعلی</th><th>روی همین سرور؟</th><th>HTTP</th><th>عنوان صفحه</th><th>Server</th><th></th></tr></thead>
+        <tbody id="rip-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const LEVELS = {
+  ok:       ['🟢 سالم', 'text-ok'],
+  warn:     ['🟡 نزدیک انقضا', 'text-warn'],
+  critical: ['🔴 بحرانی', 'text-bad'],
+  expired:  ['⚫️ منقضی', 'text-bad'],
+  error:    ['⚪️ خطا', 'text-muted'],
+};
+
+function certRow(c) {
+  const [label, color] = LEVELS[c.level] || ['؟', ''];
+  const daysText = c.days_left == null ? '—'
+    : c.days_left <= 0 ? `<span class="text-bad font-bold">منقضی</span>`
+    : `<span class="${color} font-bold">${faNum(Math.round(c.days_left))} روز</span>`;
+  const progress = c.days_left != null && c.days_left > 0
+    ? Math.min(100, Math.round(c.days_left / 90 * 100)) : 0;
+  return `
+  <tr>
+    <td class="${color} font-semibold whitespace-nowrap">${label}</td>
+    <td class="font-semibold text-white">${esc(c.name)}<div class="text-xs text-muted num">${esc(c.host)}</div></td>
+    <td class="text-xs text-slate-300">${esc(c.issuer || '—')}</td>
+    <td class="num text-xs text-slate-300">${c.not_after ? faDate(c.not_after) : '—'}</td>
+    <td>
+      <div class="text-sm">${daysText}</div>
+      ${c.days_left != null && c.days_left > 0 ? `<div class="progress mt-1" style="height:4px"><div style="width:${progress}%; background:${c.days_left <= 3 ? '#f87171' : c.days_left <= 7 ? '#fbbf24' : '#34d399'}"></div></div>` : ''}
+    </td>
+    <td>${c.domain_days_left != null
+      ? `<span class="text-xs font-semibold ${c.domain_days_left <= 7 ? 'text-bad' : c.domain_days_left <= 30 ? 'text-warn' : 'text-ok'}">${faNum(Math.round(c.domain_days_left))} روز</span>`
+      : '<span class="text-xs text-muted">—</span>'}</td>
+    <td class="text-xs text-muted">${c.last_check ? faTime(c.last_check, true) : '—'}</td>
+    <td>
+      <div class="flex gap-1 justify-end">
+        <button class="btn btn-ghost btn-sm" data-info="${c.target_id}" title="جزئیات کامل گواهی">ℹ️</button>
+        <button class="btn btn-ghost btn-sm" data-check="${c.target_id}" title="چک فوری">↻</button>
+        <button class="btn btn-danger btn-sm" data-del="${c.target_id}" title="حذف دامنه از رصد">🗑</button>
+      </div>
+    </td>
+  </tr>
+  ${c.error ? `<tr><td colspan="8" class="text-xs text-bad py-1 px-6">⚠️ ${esc(c.error)}</td></tr>` : ''}`;
+}
+
+async function load() {
+  const { certs } = await api('/api/ssl');
+  const tb = document.getElementById('certs-tbody');
+  document.getElementById('s-total').textContent = faNum(certs.length);
+  document.getElementById('s-ok').textContent = faNum(certs.filter(c => c.level === 'ok').length);
+  document.getElementById('s-warn').textContent = faNum(certs.filter(c => c.level === 'warn').length);
+  document.getElementById('s-crit').textContent = faNum(certs.filter(c => ['critical', 'expired'].includes(c.level)).length);
+  if (!certs.length) {
+    tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-8">دامنه‌ای رصد نمی‌شود — دامنه را در فرم بالا اضافه کنید.</td></tr>';
+    return;
+  }
+  tb.innerHTML = certs.map(certRow).join('');
+  tb.querySelectorAll('[data-check]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      await api(`/api/ssl/${btn.dataset.check}/check`, { method: 'POST' });
+      load();
+    } catch (e) { toast(e.message, 'bad'); btn.disabled = false; }
+  }));
+  tb.querySelectorAll('[data-info]').forEach(btn => btn.addEventListener('click', () => showCertInfo(btn.dataset.info)));
+  tb.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('حذف این دامنه از رصد گواهی و حذف تارگت مرتبط؟')) return;
+    try {
+      await api(`/api/targets/${btn.dataset.del}`, { method: 'DELETE' });
+      toast('دامنه حذف شد', 'ok');
+      load();
+    } catch (e) { toast(e.message, 'bad'); }
+  }));
+}
+
+// افزودن دامنه: ساخت تارگت دامنه + چک فوری گواهی
+document.getElementById('btn-ssl-add').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-ssl-add');
+  const domain = document.getElementById('ssl-domain').value.trim();
+  const name = document.getElementById('ssl-name').value.trim();
+  if (!domain) return toast('دامنه را وارد کنید', 'info');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/targets', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'domain', address: domain, name: name || domain }),
+    });
+    const tid = r.target.id;
+    await api(`/api/ssl/${tid}/check`, { method: 'POST' });
+    toast(`دامنه ${domain} اضافه و گواهی آن چک شد`, 'ok');
+    document.getElementById('ssl-domain').value = '';
+    document.getElementById('ssl-name').value = '';
+    load();
+  } catch (e) { toast(e.message, 'bad'); }
+  btn.disabled = false;
+});
+
+document.getElementById('btn-refresh').addEventListener('click', async () => {
+  const { certs } = await api('/api/ssl');
+  for (const c of certs) {
+    try { await api(`/api/ssl/${c.target_id}/check`, { method: 'POST' }); } catch (e) { /* ادامه */ }
+  }
+  toast('چک همه گواهی‌ها انجام شد', 'ok');
+  load();
+});
+
+// ---------- مودال جزئیات گواهی ----------
+async function showCertInfo(tid) {
+  const box = document.getElementById('cert-info-modal');
+  box.classList.remove('hidden');
+  document.getElementById('cert-info-body').innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const c = await api(`/api/ssl/${tid}`);
+    document.getElementById('cert-info-title').textContent = `گواهی ${c.name}`;
+    const row = (k, v, mono) => v ? `
+      <div class="flex gap-3 py-1 border-b border-line last:border-0 text-sm">
+        <span class="text-muted w-44 shrink-0">${k}</span>
+        <span class="text-slate-200 break-all ${mono ? 'mono' : ''}" dir="ltr">${esc(String(v))}</span>
+      </div>` : '';
+    document.getElementById('cert-info-body').innerHTML = `
+      <div class="mb-3">
+        <div class="flex items-center gap-3 text-sm">
+          <span>${(LEVELS[c.level] || ['', ''])[0]}</span>
+          <span class="text-white font-bold">${esc(c.host)}</span>
+          ${c.days_left != null ? `<span class="ms-auto font-bold ${c.days_left <= 3 ? 'text-bad' : c.days_left <= 7 ? 'text-warn' : 'text-ok'}">${faNum(Math.round(c.days_left))} روز باقی‌مانده</span>` : ''}
+        </div>
+        ${c.error ? `<div class="text-bad text-xs mt-1">⚠️ ${esc(c.error)}</div>` : ''}
+      </div>
+      <div>
+        ${row('موضوع (Subject CN)', c.subject_cn)}
+        ${row('صادرکننده (Issuer)', c.issuer)}
+        ${row('سازنده صادرکننده', c.issuer_org)}
+        ${row('ثبت‌کننده دامنه (Registrar)', c.registrar)}
+        ${row('انقضای ثبت دامنه', c.domain_days_left != null ? faDate(c.domain_expires) + ` (${faNum(Math.round(c.domain_days_left))} روز)` : null)}
+        ${row('اعتبار از', c.not_before ? faDate(c.not_before) : null)}
+        ${row('اعتبار تا', c.not_after ? faDate(c.not_after) : null)}
+        ${row('شماره سریال', c.serial, true)}
+        ${row('نسخه TLS', c.tls_version)}
+        ${row('کیفر (Cipher Suite)', c.cipher, true)}
+        ${row('نوع کلید', c.key_type ? `${c.key_type}${c.key_bits ? ' ' + faNum(c.key_bits) + ' بیت' : ''}${c.key_curve ? ' — ' + c.key_curve : ''}` : null)}
+        ${row('الگوریتم امضا', c.sig_alg)}
+      </div>
+      ${(c.sans || []).length ? `
+        <div class="mt-3">
+          <div class="text-xs text-muted mb-1.5">دامنه‌های پوشش‌داده در گواهی (SAN — ${faNum(c.sans.length)} مورد):</div>
+          <div class="flex flex-wrap gap-1">${c.sans.map(s => `<span class="badge badge-unknown mono" dir="ltr">${esc(s)}</span>`).join('')}</div>
+        </div>` : ''}
+      <div class="text-[.68rem] text-muted mt-3">آخرین چک: ${c.last_check ? faTime(c.last_check, true) : '—'}</div>`;
+  } catch (e) {
+    document.getElementById('cert-info-body').innerHTML = `<div class="text-bad text-sm">${esc(e.message)}</div>`;
+  }
+}
+
+function closeCertInfo() { document.getElementById('cert-info-modal').classList.add('hidden'); }
+
+// ---------- رصد DNS ----------
+function dnsRow(d) {
+  const badge = d.mismatch
+    ? '<span class="badge badge-down"><span class="dot"></span>ناهماهنگ!</span>'
+    : '<span class="badge badge-up"><span class="dot"></span>نرمال</span>';
+  const r = (x) => x && x.ips.length
+    ? `<div class="num text-[.7rem]">${esc(x.ips[0])}</div><div class="text-[.6rem] text-muted">${x.ms != null ? faNum(x.ms) + 'ms' : ''}${x.ips.length > 1 ? ` · +${faNum(x.ips.length - 1)}` : ''}</div>`
+    : '<span class="text-muted text-xs">بدون پاسخ</span>';
+  const [rs, rc, rg] = d.results || [{}, {}, {}];
+  return `
+  <tr>
+    <td>${badge}</td>
+    <td class="font-semibold text-white text-xs">${esc(d.name)}<div class="text-[.65rem] text-muted num">${esc(d.host)}</div></td>
+    <td>${r(rs)}</td><td>${r(rc)}</td><td>${r(rg)}</td>
+    <td><button class="btn btn-ghost btn-sm" data-dns-check="${d.target_id}">↻</button></td>
+  </tr>`;
+}
+
+async function loadDns() {
+  const { domains } = await api('/api/dns');
+  const tb = document.getElementById('dns-tbody');
+  if (!domains.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-6">هنوز چکی ثبت نشده — بعد از ری‌استارت یا از دکمه چک.</td></tr>';
+    return;
+  }
+  tb.innerHTML = domains.map(dnsRow).join('');
+  tb.querySelectorAll('[data-dns-check]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try { await api(`/api/dns/${btn.dataset.dnsCheck}/check`, { method: 'POST' }); loadDns(); }
+    catch (e) { toast(e.message, 'bad'); btn.disabled = false; }
+  }));
+}
+
+document.getElementById('btn-dns-refresh').addEventListener('click', async () => {
+  const { certs } = await api('/api/ssl');
+  for (const c of certs) {
+    try { await api(`/api/dns/${c.target_id}/check`, { method: 'POST' }); } catch (e) { /* ادامه */ }
+  }
+  toast('چک DNS همه دامنه‌ها انجام شد', 'ok');
+  loadDns();
+});
+
+// ---------- Reverse IP ----------
+let ripDomains = [];
+document.getElementById('btn-rip').addEventListener('click', async () => {
+  const ip = document.getElementById('rip-ip').value.trim();
+  if (!ip) return toast('IP سرور را وارد کنید', 'info');
+  const box = document.getElementById('rip-result');
+  box.classList.remove('hidden');
+  document.getElementById('rip-count').textContent = 'در حال جستجو…';
+  document.getElementById('rip-tbody').innerHTML = '<tr><td colspan="8" class="text-center py-3"><div class="spinner inline-block"></div></td></tr>';
+  document.getElementById('btn-rip-addall').classList.add('hidden');
+  try {
+    const r = await api(`/api/tools/reverse-ip?ip=${encodeURIComponent(ip)}`);
+    if (!r.ok) throw new Error(r.error || 'خطا');
+    ripDomains = r.rows || (r.domains || []).map(d => ({ domain: d }));
+    const still = r.still_hosted != null ? r.still_hosted : null;
+    document.getElementById('rip-count').innerHTML =
+      `${faNum(r.count || ripDomains.length)} دامنه روی این سرور میزبانی می‌شود` +
+      (still != null ? ` — <span class="text-ok font-semibold">${faNum(still)}</span> هنوز به همین IP اشاره می‌کنند` : '') +
+      (r.enriched && r.enriched < ripDomains.length ? ` <span class="text-muted">(بررسی ${faNum(r.enriched)} مورد اول)</span>` : '') +
+      (r.cached ? ' (کش)' : '');
+    const tb = document.getElementById('rip-tbody');
+    tb.innerHTML = ripDomains.length ? ripDomains.map((row, i) => {
+      const hostBadge = row.same_host === true
+        ? '<span class="badge badge-up"><span class="dot"></span>بله</span>'
+        : row.same_host === false
+          ? '<span class="badge badge-down"><span class="dot"></span>منتقل/تغییر</span>'
+          : '<span class="badge badge-unknown"><span class="dot"></span>—</span>';
+      const http = row.http_status != null
+        ? `<span class="${row.http_status < 400 ? 'text-ok' : 'text-warn'} font-semibold">${faNum(row.http_status)}</span>`
+        : '<span class="text-muted">—</span>';
+      return `
+      <tr>
+        <td class="text-muted">${faNum(i + 1)}</td>
+        <td class="mono text-[.72rem] text-slate-200" dir="ltr">${esc(row.domain)}</td>
+        <td class="num text-[.72rem] text-slate-400">${row.ip ? esc(row.ip) : '<span class="text-bad text-xs">DNS ندارند</span>'}</td>
+        <td>${hostBadge}</td>
+        <td>${http}</td>
+        <td class="text-[.68rem] text-slate-400 max-w-[200px] truncate" title="${esc(row.title || '')}">${esc(row.title || '—')}</td>
+        <td class="text-[.65rem] text-muted mono" dir="ltr">${esc(row.server || '—')}</td>
+        <td><button class="btn btn-primary btn-sm" data-rip-add="${esc(row.domain)}" title="افزودن به رصد SSL">＋</button></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8" class="text-center text-muted py-4">دامنه‌ای یافت نشد.</td></tr>';
+    if (ripDomains.length) document.getElementById('btn-rip-addall').classList.remove('hidden');
+    tb.querySelectorAll('[data-rip-add]').forEach(b => b.addEventListener('click', () => addSslDomain(b.dataset.ripAdd)));
+  } catch (e) {
+    document.getElementById('rip-count').textContent = '';
+    document.getElementById('rip-tbody').innerHTML = `<tr><td colspan="8" class="text-center text-bad text-xs py-4">${esc(e.message)}</td></tr>`;
+  }
+});
+
+async function addSslDomain(domain) {
+  try {
+    const r = await api('/api/targets', { method: 'POST', body: JSON.stringify({ kind: 'domain', address: domain }) });
+    await api(`/api/ssl/${r.target.id}/check`, { method: 'POST' });
+    toast(`${domain} به رصد SSL اضافه شد`, 'ok');
+    load();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+document.getElementById('btn-rip-addall').addEventListener('click', async () => {
+  if (!ripDomains.length) return;
+  let added = 0;
+  for (const d of ripDomains) {
+    try {
+      const r = await api('/api/targets', { method: 'POST', body: JSON.stringify({ kind: 'domain', address: d }) });
+      await api(`/api/ssl/${r.target.id}/check`, { method: 'POST' });
+      added++;
+    } catch (e) { /* تکراری یا خطا — ادامه */ }
+  }
+  toast(`${faNum(added)} دامنه اضافه شد`, 'ok');
+  load();
+});
+
+onWS('event', (m) => { if (String(m.event.kind).startsWith('ssl')) load(); });
+onWS('event', (m) => { if (String(m.event.kind).startsWith('dns_')) loadDns(); });
+
+load();
+loadDns();
+</script>
+
+<!-- مودال جزئیات گواهی -->
+<div id="cert-info-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="card p-5 w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-white" id="cert-info-title">جزئیات گواهی</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeCertInfo()">✕</button>
+    </div>
+    <div id="cert-info-body"></div>
+  </div>
+</div>
+{% endblock %}

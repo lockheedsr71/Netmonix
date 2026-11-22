@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+  <!-- فرم اسکن پورت -->
+  <div class="card p-5 h-fit">
+    <h3 class="font-bold text-white mb-1">اسکن پورت</h3>
+    <p class="text-xs text-muted mb-4">TCP Connect Scan با تشخیص سرویس و بنر</p>
+    <div class="space-y-3">
+      <div>
+        <label class="text-xs text-muted block mb-1">آدرس هدف</label>
+        <input id="p-address" class="inp mono" placeholder="192.168.1.1 یا example.com" dir="ltr"
+               value="{{ request.query_params.get('address', '') }}">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">موتور اسکن</label>
+        <div class="flex gap-2">
+          <label class="flex items-center gap-1.5 text-sm cursor-pointer"><input type="radio" name="p-engine" value="builtin" checked class="accent-cyan-400"> داخلی (سریع)</label>
+          <label class="flex items-center gap-1.5 text-sm cursor-pointer"><input type="radio" name="p-engine" value="nmap" class="accent-cyan-400"> Nmap <span id="nmap-badge" class="text-[.65rem] text-muted"></span></label>
+        </div>
+      </div>
+      <div id="nmap-presets" class="hidden">
+        <label class="text-xs text-muted block mb-1">پریست Nmap</label>
+        <div class="flex flex-wrap gap-1.5">
+          <button class="btn btn-ghost btn-sm npreset" data-np="quick">سریع (۱۰۰ پورت)</button>
+          <button class="btn btn-ghost btn-sm npreset active-range" data-np="service">سرویس + نسخه ⭐</button>
+          <button class="btn btn-ghost btn-sm npreset" data-np="standard">۱۰۰۰ پورت</button>
+          <button class="btn btn-ghost btn-sm npreset" data-np="full">همه پورت‌ها (کند)</button>
+          <button class="btn btn-ghost btn-sm npreset" data-np="custom">سفارشی</button>
+        </div>
+        <input id="p-nmap-ports" class="inp mono mt-1.5 hidden" placeholder="پورت‌ها: 1-1024 یا 80,443" dir="ltr">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">پریست</label>
+        <div class="flex flex-wrap gap-1.5">
+          <button class="btn btn-ghost btn-sm preset" data-p="80,443,8000,8008,8080,8081,8443,8888">وب</button>
+          <button class="btn btn-ghost btn-sm preset" data-p="22,23,3389,5900,5901,5985,5555">کنترل از راه دور</button>
+          <button class="btn btn-ghost btn-sm preset" data-p="1433,1521,3306,5432,6379,9200,27017">دیتابیس</button>
+          <button class="btn btn-ghost btn-sm preset" data-p="135,139,445,3389,5985">ویندوز</button>
+          <button class="btn btn-ghost btn-sm preset" data-p="{{ preset_top100 }}">رایج‌ترین‌ها</button>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">پورت‌ها</label>
+        <input id="p-ports" class="inp mono" placeholder="80,443 یا 20-1024" dir="ltr">
+      </div>
+      <button id="btn-pscan" class="btn btn-primary w-full">شروع اسکن</button>
+    </div>
+
+    <div class="mt-4 hidden" id="pprogress-box">
+      <div class="flex justify-between text-xs text-muted mb-1.5">
+        <span>در حال اسکن…</span><span id="pprogress-count" class="mono"></span>
+      </div>
+      <div class="progress"><div id="pprogress-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- نتایج اسکن -->
+  <div class="card xl:col-span-2">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+      <div>
+        <h3 class="font-bold text-white">نتایج اسکن</h3>
+        <p class="text-xs text-muted mt-0.5" id="pscan-sub">آدرس هدف را وارد و اسکن را شروع کنید</p>
+      </div>
+      <span id="pscan-stats" class="text-xs text-muted mono"></span>
+    </div>
+    <div class="overflow-x-auto max-h-96 overflow-y-auto">
+      <table class="tbl">
+        <thead><tr><th>پورت</th><th>سرویس / پروتکل</th><th>وضعیت</th><th>بنر</th><th>تاخیر</th></tr></thead>
+        <tbody id="pscan-tbody">
+          <tr><td colspan="5" class="text-center text-muted py-10">نتیجه‌ای نیست.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- رصد مستمر پورت‌ها -->
+<div class="card">
+  <div class="flex flex-col lg:flex-row gap-3 lg:items-center px-5 py-4 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white">پورت‌های تحت رصد</h3>
+      <p class="text-xs text-muted mt-0.5">باز/بسته شدن این پورت‌ها به‌مرور زمان بررسی و به‌عنوان رویداد ثبت می‌شود</p>
+    </div>
+    <div class="flex gap-2 lg:ms-auto flex-wrap items-center">
+      <span id="mports-count" class="text-xs text-muted"></span>
+      <select id="mp-target" class="inp w-44" dir="ltr"></select>
+      <input id="mp-ports" class="inp w-40 mono" placeholder="80,443,3389" dir="ltr">
+      <button id="btn-mp-add" class="btn btn-primary btn-sm self-stretch">رصد پورت</button>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead><tr><th>وضعیت</th><th>پورت</th><th>تارگت</th><th>آدرس</th><th>آخرین تغییر</th><th></th></tr></thead>
+      <tbody id="mports-tbody"><tr><td colspan="6" class="text-center text-muted py-8">پورتی تحت رصد نیست.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const state = { open: [], closed: [], filtered: [], total: 0, address: '' };
+
+function portRow(r) {
+  const svc = r.service || '؟';
+  return `
+  <tr>
+    <td class="num font-bold text-white">${r.port}</td>
+    <td><span class="px-2 py-0.5 rounded-md bg-accent/10 text-accent text-xs">${esc(svc)}</span></td>
+    <td>${stateBadge(r.state)}</td>
+    <td class="text-xs text-muted mono max-w-56 truncate" dir="ltr" title="${esc(r.banner || '')}">${esc(r.banner || '—')}</td>
+    <td class="num">${latStr(r.latency_ms)}</td>
+  </tr>`;
+}
+
+function renderPortResults() {
+  const tb = document.getElementById('pscan-tbody');
+  const rows = [...state.open, ...state.closed.slice(0, 40), ...state.filtered.slice(0, 20)];
+  tb.innerHTML = rows.length ? rows.map(portRow).join('') : '<tr><td colspan="5" class="text-center text-muted py-10">نتیجه‌ای نیست.</td></tr>';
+  document.getElementById('pscan-stats').textContent =
+    `${faNum(state.open.length)} باز / ${faNum(state.closed.length)} بسته / ${faNum(state.filtered.length)} فیلتر — از ${faNum(state.total)}`;
+}
+
+function setPProgress(done, total) {
+  document.getElementById('pprogress-box').classList.remove('hidden');
+  document.getElementById('pprogress-bar').style.width = total ? (done / total * 100).toFixed(1) + '%' : '0%';
+  document.getElementById('pprogress-count').textContent = `${faNum(done)} / ${faNum(total)}`;
+}
+
+document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('p-ports').value = b.dataset.p;
+}));
+
+let nmapScanId = null;
+
+async function runNmapScan(address) {
+  const preset = document.querySelector('.npreset.active-range')?.dataset.np || 'service';
+  const customPorts = document.getElementById('p-nmap-ports').value.trim();
+  if (preset === 'custom' && !customPorts) return toast('پورت‌های سفارشی را وارد کنید', 'info');
+  state.open = []; state.closed = []; state.filtered = [];
+  setPProgress(0, 0);
+  try {
+    const r = await api('/api/ports/nmap/scan', {
+      method: 'POST',
+      body: JSON.stringify({ address, preset, ports: customPorts }),
+    });
+    nmapScanId = r.scan_id;
+    document.getElementById('pscan-sub').textContent = `هدف: ${address} (موتور Nmap — ${preset})`;
+    document.getElementById('pprogress-box').classList.remove('hidden');
+    document.querySelector('#pprogress-box span').textContent = 'nmap در حال اجرا…';
+    startNmapPoll();
+  } catch (e) {
+    toast(e.message, 'bad');
+    document.getElementById('btn-pscan').disabled = false;
+    document.getElementById('pprogress-box').classList.add('hidden');
+  }
+}
+
+async function pollNmap() {
+  if (!nmapScanId) return;
+  try {
+    const { scan } = await api(`/api/ports/nmap/scans/${nmapScanId}`);
+    if (scan && scan.done) {
+      if (pscanPoll) { clearInterval(pscanPoll); pscanPoll = null; }
+      document.getElementById('btn-pscan').disabled = false;
+      document.getElementById('pprogress-box').classList.add('hidden');
+      document.getElementById('pscan-stats').textContent = `${faNum(scan.open_count)} پورت باز`;
+      const tb = document.getElementById('pscan-tbody');
+      tb.innerHTML = scan.results.length ? scan.results.map(r => `
+        <tr>
+          <td class="num font-semibold text-white">${faNum(r.port)}</td>
+          <td class="text-xs text-accent">${esc(r.service || '?')}</td>
+          <td><span class="badge badge-up"><span class="dot"></span>باز</span></td>
+          <td class="text-xs text-slate-300" dir="ltr">${esc(r.banner || '—')}</td>
+          <td>—</td>
+        </tr>`).join('') : '<tr><td colspan="5" class="text-center text-muted py-6">پورت بازی یافت نشد.</td></tr>';
+      toast('اسکن Nmap تمام شد', 'ok');
+    }
+  } catch (e) { /* دوره بعد */ }
+}
+function startNmapPoll() {
+  if (pscanPoll) clearInterval(pscanPoll);
+  pollNmap();
+  pscanPoll = setInterval(pollNmap, 3000);
+}
+
+document.getElementById('btn-pscan').addEventListener('click', async () => {
+  const address = document.getElementById('p-address').value.trim();
+  const engine = document.querySelector('input[name="p-engine"]:checked')?.value || 'builtin';
+  if (engine === 'nmap') return runNmapScan(address);
+  const ports = document.getElementById('p-ports').value.trim();
+  if (!address || !ports) return toast('آدرس و پورت‌ها را وارد کنید', 'info');
+  document.getElementById('btn-pscan').disabled = true;
+  state.open = []; state.closed = []; state.filtered = [];
+  setPProgress(0, 0);
+  try {
+    const r = await api('/api/ports/scan', { method: 'POST', body: JSON.stringify({ address, ports }) });
+    state.total = r.total; state.address = address;
+    document.getElementById('pscan-sub').textContent = `هدف: ${address}`;
+    setPProgress(0, r.total);
+    startPortPoll(address);  // fallback در صورت قطع WebSocket
+  } catch (e) {
+    toast(e.message, 'bad');
+    document.getElementById('btn-pscan').disabled = false;
+    document.getElementById('pprogress-box').classList.add('hidden');
+  }
+});
+
+// ---------- موتور Nmap: وضعیت + پریست‌ها ----------
+document.querySelectorAll('input[name="p-engine"]').forEach(radio => radio.addEventListener('change', () => {
+  const isNmap = radio.value === 'nmap' && radio.checked;
+  document.getElementById('nmap-presets').classList.toggle('hidden', !isNmap);
+}));
+
+document.querySelectorAll('.npreset').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.npreset').forEach(x => x.classList.remove('active-range'));
+  b.classList.add('active-range');
+  document.getElementById('p-nmap-ports').classList.toggle('hidden', b.dataset.np !== 'custom');
+}));
+
+async function checkNmapStatus() {
+  try {
+    const s = await api('/api/ports/nmap/status');
+    const badge = document.getElementById('nmap-badge');
+    if (s.installed) {
+      badge.textContent = '✅ نصب';
+      badge.className = 'text-[.65rem] text-ok';
+    } else {
+      badge.textContent = 'نصب نیست';
+      badge.className = 'text-[.65rem] text-bad';
+    }
+  } catch (e) { /* ignore */ }
+}
+checkNmapStatus();
+
+// polling fallback: وقتی اسکن تمام شد نتایج ذخیره‌شده را می‌کشد
+let pscanPoll = null;
+function startPortPoll(address) {
+  if (pscanPoll) clearInterval(pscanPoll);
+  pscanPoll = setInterval(async () => {
+    try {
+      const { scan } = await api(`/api/ports/scans/${encodeURIComponent(address)}`);
+      if (scan && scan.done) {
+        clearInterval(pscanPoll); pscanPoll = null;
+        document.getElementById('btn-pscan').disabled = false;
+        if (scan.results.length) {
+          state.address = address; state.total = scan.total_ports;
+          state.open = scan.results.filter(r => r.state === 'open');
+          state.closed = []; state.filtered = [];
+          renderPortResults();
+          document.getElementById('pscan-sub').textContent = `هدف: ${address} — آخرین اسکن ${faDate(scan.ts)}`;
+          toast(`اسکن ${address} تمام شد — ${faNum(scan.open_count)} پورت باز`, 'ok');
+        }
+        document.getElementById('pprogress-box').classList.add('hidden');
+      }
+    } catch (e) { /* دوره بعد */ }
+  }, 3000);
+}
+
+onWS('port_result', (m) => {
+  if (!state.total || m.address !== state.address) return;
+  (state[m.state] || state.filtered).push(m);
+  setPProgress(m.done, m.total);
+  if (m.state === 'open') renderPortResults();
+});
+onWS('port_scan_done', (m) => {
+  document.getElementById('btn-pscan').disabled = false;
+  if (pscanPoll) { clearInterval(pscanPoll); pscanPoll = null; }
+  toast(`اسکن ${m.address} تمام شد — ${faNum(m.open)} پورت باز`, 'ok');
+  if (m.engine === 'nmap') { nmapScanId = m.scan_id; pollNmap(); return; }
+  renderPortResults();
+});
+onWS('port_scan_error', (m) => { toast(m.error, 'bad'); document.getElementById('btn-pscan').disabled = false; });
+
+// ---------- پورت‌های تحت رصد ----------
+async function loadMonitored() {
+  const { ports } = await api('/api/ports/monitored');
+  const tb = document.getElementById('mports-tbody');
+  document.getElementById('mports-count').textContent = `${faNum(ports.length)} پورت`;
+  if (!ports.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-8">پورتی تحت رصد نیست — از فرم بالا اضافه کنید.</td></tr>';
+  } else {
+    tb.innerHTML = ports.map(p => `
+  <tr>
+    <td>${stateBadge(p.state)}</td>
+    <td class="num font-bold text-white">${p.port}</td>
+    <td><a href="/targets/${p.target_id}" class="text-slate-200 hover:text-accent">${esc(p.target_name)}</a></td>
+    <td class="num text-slate-400">${esc(p.address)}</td>
+    <td class="text-xs text-muted">${p.last_change ? faTime(p.last_change, true) : '—'}</td>
+    <td class="text-end"><button class="btn btn-danger btn-sm" onclick="rmPort(${p.id})">حذف</button></td>
+  </tr>`).join('');
+  }
+  // دراپ‌داون تارگت‌ها
+  const sel = document.getElementById('mp-target');
+  const cur = sel.value;
+  const { targets } = await api('/api/targets');
+  sel.innerHTML = targets.map(t => `<option value="${t.id}">${esc(t.name || t.address)} (${esc(t.address)})</option>`).join('');
+  if (cur) sel.value = cur;
+}
+
+document.getElementById('btn-mp-add').addEventListener('click', async () => {
+  const tid = document.getElementById('mp-target').value;
+  const ports = document.getElementById('mp-ports').value.trim();
+  if (!tid || !ports) return toast('تارگت و پورت‌ها را مشخص کنید', 'info');
+  try {
+    await api(`/api/ports/monitored/${tid}`, { method: 'POST', body: JSON.stringify({ ports }) });
+    toast('پورت‌ها به رصد اضافه شدند', 'ok');
+    document.getElementById('mp-ports').value = '';
+    loadMonitored();
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+async function rmPort(id) {
+  await api(`/api/ports/monitored/${id}`, { method: 'DELETE' });
+  loadMonitored();
+}
+
+// پریست رایج‌ترین‌ها از سرور
+document.querySelectorAll('.preset').forEach(b => {
+  if (b.textContent.trim() === 'رایج‌ترین‌ها') b.dataset.p = {{ preset_top100 | tojson }};
+});
+
+loadMonitored();
+
+// اگر با آدرس آمده‌ایم، آخرین اسکن را نشان بده
+(async () => {
+  const addr = document.getElementById('p-address').value.trim();
+  if (!addr) return;
+  try {
+    const { scan } = await api(`/api/ports/scans/${encodeURIComponent(addr)}`);
+    if (scan && scan.results.length) {
+      state.address = addr;
+      state.total = scan.total_ports;
+      state.open = scan.results.filter(r => r.state === 'open');
+      renderPortResults();
+      document.getElementById('pscan-sub').textContent = `هدف: ${addr} — آخرین اسکن ${faDate(scan.ts)}`;
+    }
+  } catch (e) { /* مهم نیست */ }
+})();
+</script>
+{% endblock %}

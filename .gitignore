@@ -1,0 +1,10 @@
+/.zcode
+
+# دیتابیس — شامل auth_secret، هش رمز و توکن تلگرام است؛ هرگز کامیت نشود
+netmonix.db
+netmonix.db-wal
+netmonix.db-shm
+
+# فایل‌های موقت پایتون
+__pycache__/
+*.pyc

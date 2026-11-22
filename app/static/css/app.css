@@ -1,0 +1,133 @@
+/* NetMoniX — استایل‌های سفارشی */
+
+/* فونت وزیرمتن (لوکال — بدون نیاز به اینترنت) */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/static/vendor/fonts/Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/static/vendor/fonts/Vazirmatn-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/static/vendor/fonts/Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+html { background: #070b14; font-size: 14px; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148,163,184,.18); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,.3); }
+
+.nav-active {
+  background: linear-gradient(135deg, rgba(34,211,238,.12), rgba(129,140,248,.10));
+  color: #fff !important;
+  box-shadow: inset 0 0 0 1px rgba(34,211,238,.18);
+}
+
+/* کارت پایه — فشرده */
+.card {
+  background: linear-gradient(180deg, rgba(19,28,49,.9), rgba(15,23,41,.9));
+  border: 1px solid rgba(148,163,184,.12);
+  border-radius: .85rem;
+  box-shadow: 0 6px 18px rgba(0,0,0,.3);
+}
+
+/* جدول‌ها — چگالی فشرده: ردیف‌های کوتاه برای دیدن آیتمهای بیشتر در یک نما */
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8rem; }
+.tbl thead th {
+  color: #64748b; font-weight: 600; text-align: right;
+  padding: .4rem .6rem; border-bottom: 1px solid rgba(148,163,184,.12);
+  white-space: nowrap; position: sticky; top: 0; background: #101a30; z-index: 1;
+}
+.tbl tbody td { padding: .32rem .6rem; border-bottom: 1px solid rgba(148,163,184,.05); white-space: nowrap; vertical-align: middle; }
+.tbl tbody tr:hover { background: rgba(148,163,184,.05); }
+.tbl .num { font-family: ui-monospace, monospace; direction: ltr; text-align: right; }
+
+/* کارت آماری فشرده — ارتفاع کم، عدد و برچسب نزدیک */
+.stat-card { padding: .6rem .8rem !important; text-align: center; }
+.stat-card .stat-label { font-size: .68rem; color: #64748b; margin-bottom: .1rem; white-space: nowrap; }
+.stat-card .stat-value { font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+
+/* نشان وضعیت — فشرده */
+.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .5rem; border-radius: 999px; font-size: .68rem; font-weight: 600; }
+.badge .dot { width: .4rem; height: .4rem; border-radius: 999px; }
+.badge-up { background: rgba(52,211,153,.12); color: #34d399; }
+.badge-up .dot { background: #34d399; }
+.badge-down { background: rgba(251,113,133,.12); color: #fb7185; }
+.badge-down .dot { background: #fb7185; }
+.badge-unknown { background: rgba(100,116,139,.15); color: #94a3b8; }
+.badge-unknown .dot { background: #94a3b8; }
+.badge-paused { background: rgba(251,191,36,.12); color: #fbbf24; }
+.badge-paused .dot { background: #fbbf24; }
+
+/* تایم‌لاین UP/DOWN */
+.timeline { position: relative; height: 2.2rem; border-radius: .75rem; overflow: hidden; display: flex; direction: ltr; }
+.timeline .seg { height: 100%; position: relative; min-width: 1px; }
+.seg-ok { background: linear-gradient(180deg, rgba(52,211,153,.75), rgba(52,211,153,.45)); }
+.seg-bad { background: linear-gradient(180deg, rgba(251,113,133,.8), rgba(251,113,133,.5)); }
+.seg-unknown { background: rgba(100,116,139,.2); }
+.timeline-ticks { display: flex; justify-content: space-between; direction: ltr; font-size: .65rem; color: #64748b; margin-top: .25rem; }
+
+/* نوار پیشرفت */
+.progress { height: .55rem; background: rgba(148,163,184,.12); border-radius: 999px; overflow: hidden; }
+.progress > div {
+  height: 100%; border-radius: 999px; transition: width .25s ease;
+  background: linear-gradient(90deg, #22d3ee, #818cf8);
+}
+
+/* ورودی‌ها — فشرده */
+.inp {
+  width: 100%; background: rgba(11,18,32,.8); border: 1px solid rgba(148,163,184,.16);
+  border-radius: .6rem; padding: .38rem .7rem; font-size: .8rem; color: #e2e8f0; outline: none;
+  transition: border-color .15s;
+}
+.inp:focus { border-color: rgba(34,211,238,.5); box-shadow: 0 0 0 3px rgba(34,211,238,.08); }
+select.inp option { background: #0b1220; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  padding: .4rem .8rem; border-radius: .6rem; font-size: .8rem; font-weight: 600;
+  transition: all .15s; cursor: pointer; user-select: none;
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: linear-gradient(135deg, #06b6d4, #6366f1); color: #fff; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.12); }
+.btn-ghost { background: rgba(148,163,184,.08); color: #cbd5e1; border: 1px solid rgba(148,163,184,.14); }
+.btn-ghost:hover:not(:disabled) { background: rgba(148,163,184,.15); }
+.btn-danger { background: rgba(251,113,133,.12); color: #fb7185; border: 1px solid rgba(251,113,133,.25); }
+.btn-danger:hover:not(:disabled) { background: rgba(251,113,133,.22); }
+.btn-sm { padding: .18rem .5rem; font-size: .7rem; border-radius: .5rem; }
+
+/* Toast */
+.toast {
+  background: rgba(15,23,41,.95); border: 1px solid rgba(148,163,184,.16);
+  border-radius: .9rem; padding: .8rem 1rem; font-size: .82rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5); backdrop-filter: blur(8px);
+  animation: slideIn .25s ease;
+}
+.toast-ok { border-color: rgba(52,211,153,.4); }
+.toast-bad { border-color: rgba(251,113,133,.4); }
+.toast-info { border-color: rgba(34,211,238,.4); }
+@keyframes slideIn { from { transform: translateX(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* شمارنده اعداد */
+.mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+
+/* pulse نقطه زنده */
+@keyframes pulseSoft { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* اسپینر کوچک */
+.spinner {
+  width: 1rem; height: 1rem; border: 2px solid rgba(148,163,184,.25);
+  border-top-color: #22d3ee; border-radius: 999px; animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

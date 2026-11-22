@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+  <!-- بررسی چندمکانی -->
+  <div class="card xl:col-span-2">
+    <div class="flex flex-col lg:flex-row gap-2 lg:items-end px-4 py-2.5 border-b border-line">
+      <div class="flex-1">
+        <h3 class="font-bold text-white text-sm">بررسی چندمکانی (check-host)</h3>
+        <p class="text-[.68rem] text-muted">هم‌زمان از ~۶۰ نود جهانی شامل <span class="text-accent">۸ نود ایران</span> — ping / tcp / http / dns</p>
+      </div>
+      <div class="flex gap-1.5 flex-wrap">
+        <select id="ch-type" class="inp w-28">
+          <option value="ping">Ping</option>
+          <option value="tcp">TCP</option>
+          <option value="http">HTTP</option>
+          <option value="dns">DNS</option>
+        </select>
+        <input id="ch-host" class="inp mono w-52" placeholder="مقصد: دامنه یا IP" dir="ltr">
+        <select id="ch-preset" class="inp w-44">
+          <option value="ir+global">ایران + جهانی (پیش‌فرض)</option>
+          <option value="ir">فقط نودهای ایران</option>
+          <option value="global">فقط جهانی</option>
+          <option value="all">همه نودها (تا ۳۰)</option>
+        </select>
+        <button id="btn-ch-run" class="btn btn-primary btn-sm">▶ اجرا</button>
+      </div>
+    </div>
+    <div id="ch-progress" class="hidden px-4 py-1.5 text-[.68rem] text-muted">در حال اجرا… نتیجه‌ها زنده می‌آیند <span class="spinner inline-block"></span></div>
+    <div class="overflow-x-auto max-h-96 overflow-y-auto">
+      <table class="tbl">
+        <thead><tr><th>نود</th><th>مکان</th><th>وضعیت</th><th>تاخیر</th><th>جزئیات</th></tr></thead>
+        <tbody id="ch-tbody"><tr><td colspan="5" class="text-center text-muted py-6">اجرا نشده</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- IP من -->
+  <div class="card p-3.5">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-bold text-white text-sm">IP من — سرور NetMoniX</h3>
+      <button id="btn-myip" class="btn btn-ghost btn-sm">↻</button>
+    </div>
+    <div id="myip-body" class="text-sm text-muted">دکمه ↻ را بزنید.</div>
+  </div>
+
+  <!-- استعلام IP/دامنه -->
+  <div class="card p-3.5">
+    <h3 class="font-bold text-white text-sm mb-2">استعلام IP / دامنه</h3>
+    <div class="flex gap-1.5">
+      <input id="il-q" class="inp mono flex-1" placeholder="IP یا دامنه…" dir="ltr">
+      <button id="btn-il" class="btn btn-primary btn-sm">استعلام</button>
+    </div>
+    <div id="il-body" class="mt-2 text-sm text-muted">نتیجه اینجا می‌آید.</div>
+  </div>
+</div>
+
+<script>
+// ---------- بررسی چندمکانی ----------
+let chRid = null, chType = null, chDone = true, chNodesInfo = {};
+
+document.getElementById('btn-ch-run').addEventListener('click', async () => {
+  const host = document.getElementById('ch-host').value.trim();
+  const type = document.getElementById('ch-type').value;
+  const preset = document.getElementById('ch-preset').value;
+  if (!host) return toast('مقصد را وارد کنید', 'info');
+  let body = { type, host };
+  if (preset === 'ir+global') body.nodes = ['ir1.node.check-host.net', 'ir3.node.check-host.net', 'de1.node.check-host.net', 'us1.node.check-host.net'];
+  else if (preset === 'global') body.nodes = ['de1.node.check-host.net', 'us1.node.check-host.net', 'fr2.node.check-host.net', 'ru1.node.check-host.net'];
+  else body.max_nodes = preset === 'all' ? 30 : 8;  // ir → سمت سرور نودهای ایران را انتخاب می‌کنیم
+  if (preset === 'ir') body.nodes = ['ir1.node.check-host.net', 'ir2.node.check-host.net', 'ir3.node.check-host.net', 'ir4.node.check-host.net', 'ir5.node.check-host.net', 'ir6.node.check-host.net', 'ir7.node.check-host.net', 'ir8.node.check-host.net'];
+  document.getElementById('btn-ch-run').disabled = true;
+  try {
+    const r = await api('/api/tools/check-host', { method: 'POST', body: JSON.stringify(body) });
+    chRid = r.request_id; chType = type; chDone = false;
+    chNodesInfo = r.nodes || {};
+    document.getElementById('ch-progress').classList.remove('hidden');
+    renderCh(chNodesInfo);
+    pollCh();
+  } catch (e) { toast(e.message, 'bad'); }
+  document.getElementById('btn-ch-run').disabled = false;
+});
+
+function renderCh(nodesInfo) {
+  const tb = document.getElementById('ch-tbody');
+  tb.innerHTML = Object.keys(nodesInfo).map(node => {
+    const loc = (nodesInfo[node] || {}).location || [null, null, null];
+    return `<tr data-node="${esc(node)}">
+      <td class="mono text-[.7rem]">${esc(node.split('.')[0])}</td>
+      <td class="text-xs text-slate-300">${esc(loc[2] || loc[1] || '—')}${loc[0] === 'ir' ? ' <span class="badge badge-up"><span class="dot"></span>ایران</span>' : ''}</td>
+      <td class="text-xs text-muted">…</td><td>—</td><td>—</td>
+    </tr>`;
+  }).join('');
+}
+
+async function pollCh() {
+  if (!chRid || chDone) return;
+  try {
+    const r = await api(`/api/tools/check-host/${chRid}?type=${chType}`);
+    for (const res of r.results || []) {
+      const tr = document.querySelector(`#ch-tbody tr[data-node="${CSS.escape(res.node)}"]`);
+      if (!tr) continue;
+      const tds = tr.children;
+      const loc = (chNodesInfo[res.node] || {}).location || [];
+      if (loc[1]) tds[1].innerHTML = `${esc(loc[2] || loc[1])}${loc[0] === 'ir' ? ' <span class="badge badge-up"><span class="dot"></span>ایران</span>' : ''}`;
+      if (res.status === 'pending') continue;
+      const ok = res.status === 'OK';
+      tds[2].innerHTML = ok
+        ? '<span class="badge badge-up"><span class="dot"></span>OK</span>'
+        : `<span class="badge badge-down"><span class="dot"></span>${esc(res.status)}</span>`;
+      tds[3].innerHTML = res.latency_ms != null ? `<span class="num ${res.latency_ms < 200 ? 'text-ok' : res.latency_ms < 600 ? 'text-warn' : 'text-bad'}">${faNum(res.latency_ms)}ms</span>` : '—';
+      tds[4].innerHTML = res.detail ? `<span class="text-[.65rem] text-muted mono" dir="ltr">${esc(res.detail)}</span>` : '—';
+    }
+    if (r.finished) {
+      chDone = true;
+      document.getElementById('ch-progress').classList.add('hidden');
+      return;
+    }
+  } catch (e) { /* دوره بعد */ }
+  setTimeout(pollCh, 3000);
+}
+
+// ---------- IP من ----------
+async function loadMyIp() {
+  const box = document.getElementById('myip-body');
+  box.innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const d = await api('/api/tools/my-ip');
+    const row = (k, v) => v ? `<div class="flex justify-between py-0.5 border-b border-line last:border-0"><span class="text-muted">${k}</span><span class="text-slate-200 num" dir="ltr">${esc(v)}</span></div>` : '';
+    const flags = [
+      d.proxy ? '<span class="badge badge-down"><span class="dot"></span>پروکسی/VPN</span>' : '',
+      d.hosting ? '<span class="badge badge-paused"><span class="dot"></span>دیتاسنتر</span>' : '',
+      d.mobile ? '<span class="badge badge-unknown"><span class="dot"></span>موبایل</span>' : '',
+    ].filter(Boolean).join(' ');
+    box.innerHTML = `
+      <div class="text-xl font-bold text-accent mono text-center my-1" dir="ltr">${esc(d.ip)}</div>
+      <div class="text-center text-[.65rem] text-muted mb-1" dir="ltr">IPv4: ${esc(d.ipv4 || '—')} · IPv6: ${esc(d.ipv6 || 'ندارد')}</div>
+      ${flags ? `<div class="flex justify-center gap-1 mb-1">${flags}</div>` : ''}
+      ${row('ISP', d.isp)}${row('کشور', d.country)}${row('شهر', d.city)}${row('ASN', d.asn ? 'AS' + faNum(d.asn) : null)}${row('دارنده AS', d.as_holder)}`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+}
+document.getElementById('btn-myip').addEventListener('click', loadMyIp);
+loadMyIp();
+
+// ---------- استعلام IP/دامنه ----------
+document.getElementById('btn-il').addEventListener('click', async () => {
+  const q = document.getElementById('il-q').value.trim();
+  if (!q) return toast('IP یا دامنه را وارد کنید', 'info');
+  const box = document.getElementById('il-body');
+  box.innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const d = await api(`/api/tools/ip-lookup?q=${encodeURIComponent(q)}`);
+    const row = (k, v) => v ? `<div class="flex justify-between py-0.5 border-b border-line last:border-0"><span class="text-muted">${k}</span><span class="text-slate-200 num" dir="ltr">${esc(String(v))}</span></div>` : '';
+    const flags = [
+      d.proxy ? '<span class="badge badge-down"><span class="dot"></span>پروکسی/VPN</span>' : '',
+      d.hosting ? '<span class="badge badge-paused"><span class="dot"></span>دیتاسنتر</span>' : '',
+      d.mobile ? '<span class="badge badge-unknown"><span class="dot"></span>موبایل</span>' : '',
+    ].filter(Boolean).join(' ');
+    box.innerHTML = `
+      <div class="text-lg font-bold text-accent mono text-center my-1.5" dir="ltr">${esc(d.ip)}</div>
+      ${flags ? `<div class="flex justify-center gap-1 mb-1">${flags}</div>` : ''}
+      ${row('ISP', d.isp)}${row('سازمان', d.org)}${row('کشور', d.country)}${row('استان/شهر', [d.region, d.city].filter(Boolean).join(' / '))}${row('ASN', d.asn ? 'AS' + faNum(d.asn) : null)}${row('دارنده AS', d.as_holder)}${row('منطقه زمانی', d.timezone)}`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+});
+document.getElementById('il-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-il').click(); });
+</script>
+{% endblock %}

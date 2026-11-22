@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- کارت‌های آمار -->
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-3" id="stat-cards">
+  <div class="card p-3.5">
+    <div class="flex items-center justify-between">
+      <div class="text-sm text-muted">دستگاه‌های کشف‌شده</div>
+      <div class="w-7 h-7 rounded-lg bg-cyan-400/10 text-accent flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/></svg>
+      </div>
+    </div>
+    <div class="mt-1 flex items-baseline gap-2">
+      <span id="stat-devices" class="text-2xl font-bold text-white">—</span>
+      <span class="text-sm text-ok" id="stat-devices-online">—</span>
+    </div>
+    <div class="mt-1 text-xs text-muted">آنلاین در ۱۵ دقیقه اخیر</div>
+  </div>
+
+  <div class="card p-3.5">
+    <div class="flex items-center justify-between">
+      <div class="text-sm text-muted">تارگت‌های مانیتورشده</div>
+      <div class="w-7 h-7 rounded-lg bg-indigo-400/10 text-indigo-400 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0-4a5 5 0 100-10 5 5 0 000 10zm0-4a1 1 0 100-2 1 1 0 000 2z"/></svg>
+      </div>
+    </div>
+    <div class="mt-1 flex items-baseline gap-2">
+      <span id="stat-targets" class="text-2xl font-bold text-white">—</span>
+      <span class="text-sm text-ok" id="stat-targets-up">—</span>
+    </div>
+    <div class="mt-1 text-xs text-muted">در حال رصد اتصال</div>
+  </div>
+
+  <div class="card p-3.5">
+    <div class="flex items-center justify-between">
+      <div class="text-sm text-muted">قطع‌های فعال</div>
+      <div class="w-7 h-7 rounded-lg bg-rose-400/10 text-bad flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M18.36 6.64a9 9 0 11-12.73 0m12.73 0L12 12m0-8v4"/></svg>
+      </div>
+    </div>
+    <div class="mt-1 flex items-baseline gap-2">
+      <span id="stat-down" class="text-2xl font-bold text-white">—</span>
+    </div>
+    <div class="mt-1 text-xs text-muted">تارگت‌هایی که الان قطع هستند</div>
+  </div>
+
+  <div class="card p-3.5">
+    <div class="flex items-center justify-between">
+      <div class="text-sm text-muted">پورت‌های باز</div>
+      <div class="w-7 h-7 rounded-lg bg-amber-400/10 text-warn flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M8 11V7a4 4 0 118 0m-9 4h10a1 1 0 011 1v7a1 1 0 01-1 1H7a1 1 0 01-1-1v-7a1 1 0 011-1z"/></svg>
+      </div>
+    </div>
+    <div class="mt-1 flex items-baseline gap-2">
+      <span id="stat-ports" class="text-2xl font-bold text-white">—</span>
+      <span class="text-sm text-muted" id="stat-ports-total">—</span>
+    </div>
+    <div class="mt-1 text-xs text-muted">از پورت‌های تحت رصد</div>
+  </div>
+</div>
+
+<!-- نمودار تاخیر + دونات -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+  <div class="card p-5 xl:col-span-2">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="font-bold text-white">تاخیر پاسخ (زنده)</h3>
+        <p class="text-xs text-muted mt-0.5">یک ساعت اخیر — به‌ازای هر تارگت فعال</p>
+      </div>
+      <div class="text-xs text-muted mono" id="lat-updated"></div>
+    </div>
+    <div class="h-64"><canvas id="latencyChart"></canvas></div>
+    <div class="flex flex-wrap gap-3 mt-3 text-xs" id="lat-legend"></div>
+  </div>
+
+  <div class="card p-3.5">
+    <h3 class="font-bold text-white mb-4">وضعیت تارگت‌ها</h3>
+    <div class="h-52"><canvas id="donutChart"></canvas></div>
+    <div class="mt-4 space-y-2 text-sm" id="donut-legend"></div>
+  </div>
+</div>
+
+<!-- رویدادهای اخیر -->
+<div class="card">
+  <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+    <h3 class="font-bold text-white">رویدادهای اخیر</h3>
+    <a href="/events" class="text-xs text-accent hover:underline">مشاهده همه →</a>
+  </div>
+  <div class="divide-y divide-line/60 max-h-96 overflow-y-auto" id="events-feed">
+    <div class="px-5 py-6 text-sm text-muted" id="events-empty">هنوز رویدادی ثبت نشده است.</div>
+  </div>
+</div>
+
+<script>
+const PALETTE = ['#22d3ee', '#818cf8', '#34d399', '#fbbf24', '#fb7185', '#a78bfa', '#f472b6', '#38bdf8'];
+
+// ---------- بارگذاری آمار ----------
+async function loadStats() {
+  const s = await api('/api/stats');
+  document.getElementById('stat-devices').textContent = faNum(s.devices_total);
+  document.getElementById('stat-devices-online').textContent = `${faNum(s.devices_online)} آنلاین`;
+  document.getElementById('stat-targets').textContent = faNum(s.targets_total);
+  document.getElementById('stat-targets-up').textContent = `${faNum(s.targets_up)} متصل`;
+  document.getElementById('stat-down').textContent = faNum(s.targets_down);
+  document.getElementById('stat-ports').textContent = faNum(s.ports_open);
+  document.getElementById('stat-ports-total').textContent = `از ${faNum(s.ports_total)}`;
+  renderDonut(s);
+  renderEvents(s.recent_events);
+}
+
+// ---------- دونات ----------
+const donut = new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderWidth: 0, hoverOffset: 6 }] },
+  options: { cutout: '68%', maintainAspectRatio: false, plugins: { legend: { display: false } } },
+});
+
+function renderDonut(s) {
+  const parts = [
+    ['متصل', s.targets_up, '#34d399'],
+    ['قطع', s.targets_down, '#fb7185'],
+    ['مکث', s.targets_paused, '#fbbf24'],
+    ['نامشخص', Math.max(0, s.targets_total - s.targets_up - s.targets_down - s.targets_paused), '#64748b'],
+  ].filter(p => p[1] > 0);
+  donut.data.labels = parts.map(p => p[0]);
+  donut.data.datasets[0].data = parts.map(p => p[1]);
+  donut.data.datasets[0].backgroundColor = parts.map(p => p[2]);
+  donut.update();
+  document.getElementById('donut-legend').innerHTML = parts.map(p => `
+    <div class="flex items-center justify-between">
+      <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${p[2]}"></span>${p[0]}</span>
+      <span class="font-bold text-white">${faNum(p[1])}</span>
+    </div>`).join('');
+}
+
+// ---------- نمودار تاخیر ----------
+let latencyChart;
+async function loadLatencyChart() {
+  const { targets } = await api('/api/targets');
+  const active = targets.filter(t => t.enabled).slice(0, 6);
+  const datasets = [];
+  const legend = document.getElementById('lat-legend');
+  for (const [i, t] of active.entries()) {
+    try {
+      const { points } = await api(`/api/targets/${t.id}/metrics?minutes=60`);
+      if (!points.length) continue;
+      datasets.push({
+        label: t.name || t.address,
+        data: points.map(p => ({ x: p.ts * 1000, y: p.latency })),
+        borderColor: PALETTE[i % PALETTE.length],
+        backgroundColor: PALETTE[i % PALETTE.length] + '22',
+        tension: .35, pointRadius: 0, borderWidth: 1.6,
+        spanGaps: true,
+      });
+      legend.insertAdjacentHTML('beforeend',
+        `<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PALETTE[i % PALETTE.length]}"></span>${esc(t.name || t.address)}</span>`);
+    } catch (e) { /* تارگت تازه، داده ندارد */ }
+  }
+  const ctx = document.getElementById('latencyChart');
+  if (latencyChart) latencyChart.destroy();
+  latencyChart = new Chart(ctx, {
+    type: 'line',
+    data: { datasets },
+    options: {
+      maintainAspectRatio: false,
+      parsing: false,
+      interaction: HOVER_INTERACTION,
+      scales: {
+        x: { type: 'time', grid: { display: false }, ticks: { maxTicksLimit: 8, callback: faTimeTick(60 * 60000) } },
+        y: { beginAtZero: true, title: { display: true, text: 'ms' } },
+      },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const d = new Date(items[0].parsed.x);
+              const date = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+              const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d);
+              return `${date} — ${time}`;
+            },
+          },
+        },
+      },
+    },
+  });
+  document.getElementById('lat-updated').textContent = `آخرین به‌روزرسانی: ${faTime(Date.now() / 1000)}`;
+}
+
+// ---------- فید رویدادها ----------
+const KIND_META = {
+  down:  { icon: '✂️', color: 'text-bad', label: 'قطع اتصال' },
+  up:    { icon: '✅', color: 'text-ok', label: 'اتصال برقرار' },
+  degraded:    { icon: '📉', color: 'text-warn', label: 'افت کیفیت' },
+  quality_ok:  { icon: '📈', color: 'text-ok', label: 'بازگشت کیفیت' },
+  port_opened: { icon: '🔓', color: 'text-warn', label: 'پورت باز شد' },
+  port_closed: { icon: '🔒', color: 'text-warn', label: 'پورت بسته شد' },
+  dns_changed: { icon: '🌐', color: 'text-accent', label: 'تغییر DNS' },
+  device_up:   { icon: '📡', color: 'text-ok', label: 'دستگاه وصل شد' },
+  device_off:  { icon: '🔌', color: 'text-bad', label: 'دستگاه خارج شد' },
+};
+
+function eventRow(e) {
+  const m = KIND_META[e.kind] || { icon: '•', color: 'text-slate-300', label: e.kind };
+  const name = esc(e.target_name || e.target_address || '—');
+  let sub = '';
+  if (e.kind === 'down' && e.duration_sec != null) sub = `مدت قطعی: ${faDuration(e.duration_sec)}`;
+  else if (e.kind === 'down') sub = 'قطع ادامه دارد…';
+  else if (e.detail) sub = esc(e.detail);
+  return `
+    <div class="px-5 py-3 flex items-center gap-3 text-sm">
+      <span class="text-base">${m.icon}</span>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="${m.color} font-semibold">${m.label}</span>
+          <span class="text-slate-300">${name}</span>
+        </div>
+        ${sub ? `<div class="text-xs text-muted mt-0.5">${sub}</div>` : ''}
+      </div>
+      <span class="text-xs text-muted mono shrink-0">${faTime(e.ts, true)}</span>
+    </div>`;
+}
+
+function renderEvents(list) {
+  const feed = document.getElementById('events-feed');
+  if (!list || !list.length) return;
+  document.getElementById('events-empty')?.remove();
+  feed.innerHTML = list.slice(0, 15).map(eventRow).join('');
+}
+
+function prependEvent(e) {
+  const feed = document.getElementById('events-feed');
+  if (!feed) return;
+  document.getElementById('events-empty')?.remove();
+  feed.insertAdjacentHTML('afterbegin', eventRow(e));
+  while (feed.children.length > 15) feed.lastElementChild.remove();
+}
+
+// ---------- WS ----------
+onWS('target_state', (m) => {
+  if (m.transitioned === 'down') {
+    toast(`قطع اتصال: ${m.name} (${m.address})`, 'bad', 6000);
+    prependEvent({ kind: 'down', ts: m.ts, target_name: m.name, target_address: m.address });
+  } else if (m.transitioned === 'up') {
+    toast(`بازگشت اتصال: ${m.name}`, 'ok', 5000);
+    prependEvent({ kind: 'up', ts: m.ts, target_name: m.name });
+  }
+  loadStats();
+});
+onWS('metric', () => { loadStats(); /* نمودار هر ۳۰ ثانیه */ });
+onWS('event', (m) => { prependEvent(m.event); });
+onWS('port_result', () => {});
+setInterval(loadLatencyChart, 30000);
+
+loadStats();
+loadLatencyChart();
+</script>
+{% endblock %}

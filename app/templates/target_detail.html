@@ -1,0 +1,565 @@
+{% extends "base.html" %}
+{% block header %}جزئیات تارگت{% endblock %}
+{% block content %}
+
+<!-- هدر تارگت -->
+<div class="card p-5 flex flex-col lg:flex-row gap-4 lg:items-center">
+  <div class="flex-1">
+    <div class="flex items-center gap-3">
+      <span id="t-state" class="badge badge-unknown"><span class="dot"></span>نامشخص</span>
+      <h2 id="t-name" class="text-xl font-bold text-white">…</h2>
+    </div>
+    <div class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted" id="t-meta"></div>
+  </div>
+  <div class="flex gap-2">
+    <button id="btn-check" class="btn btn-ghost">چک فوری</button>
+    <button id="btn-trace" class="btn btn-ghost">مسیر (Traceroute)</button>
+    <a id="btn-ports" href="/ports" class="btn btn-ghost">اسکن پورت</a>
+    <button id="btn-del" class="btn btn-danger">حذف تارگت</button>
+  </div>
+</div>
+
+<!-- آمار -->
+<div class="grid grid-cols-2 xl:grid-cols-5 gap-4">
+  <div class="card stat-card"><div class="stat-label">آپ‌تایم ۲۴ ساعت</div><div id="u24" class="stat-value text-ok">—</div></div>
+  <div class="card stat-card"><div class="stat-label">آپ‌تایم ۷ روز</div><div id="u7" class="stat-value text-ok">—</div></div>
+  <div class="card stat-card"><div class="stat-label">آپ‌تایم ۳۰ روز</div><div id="u30" class="stat-value text-ok">—</div></div>
+  <div class="card stat-card"><div class="stat-label">تاخیر فعلی</div><div id="lat-now" class="stat-value text-accent mono">—</div></div>
+  <div class="card stat-card"><div class="stat-label">میانگین تاخیر ۲۴س</div><div id="lat-avg" class="stat-value text-accent mono">—</div></div>
+</div>
+
+<!-- آمار کیفیت -->
+<div class="grid grid-cols-2 xl:grid-cols-5 gap-4">
+  <div class="card p-4 text-center">
+    <div class="text-xs text-muted mb-1">Packet Loss</div>
+    <div id="q-loss" class="text-2xl font-bold text-warn mono">—</div>
+    <div class="text-xs text-muted mt-1" id="q-window">بازه ۲۴ ساعت</div>
+  </div>
+  <div class="card stat-card"><div class="stat-label">Jitter</div><div id="q-jitter" class="stat-value text-accent mono">—</div></div>
+  <div class="card stat-card"><div class="stat-label">تاخیر p50</div><div id="q-p50" class="stat-value text-accent mono">—</div></div>
+  <div class="card stat-card"><div class="stat-label">تاخیر p95</div><div id="q-p95" class="stat-value text-accent mono">—</div></div>
+  <div class="card stat-card"><div class="stat-label">تاخیر p99</div><div id="q-p99" class="stat-value text-accent mono">—</div></div>
+</div>
+
+<!-- نمودار تاخیر -->
+<div class="card p-5">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="font-bold text-white">نمودار تاخیر پاسخ</h3>
+    <div class="flex gap-1.5 flex-wrap" id="range-btns">
+      <button class="btn btn-ghost btn-sm range-btn" data-m="1">۱ دقیقه</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="5">۵ دقیقه</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="15">۱۵ دقیقه</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="60">۱ ساعت</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="360">۶ ساعت</button>
+      <button class="btn btn-ghost btn-sm range-btn active-range" data-m="1440">۲۴ ساعت</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="10080">۷ روز</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="43200">۳۰ روز</button>
+    </div>
+  </div>
+  <div class="h-72"><canvas id="latChart"></canvas></div>
+</div>
+
+<!-- تایم‌لاین -->
+<div class="card p-5">
+  <div class="flex items-center justify-between mb-3">
+    <h3 class="font-bold text-white">تایم‌لاین اتصال</h3>
+    <div class="flex gap-3 text-xs text-muted">
+      <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-sm seg-ok inline-block"></span> متصل</span>
+      <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-sm seg-bad inline-block"></span> قطع</span>
+    </div>
+  </div>
+  <div class="timeline" id="timeline"></div>
+  <div class="timeline-ticks" id="timeline-ticks"></div>
+</div>
+
+<!-- تاریخچه تجمیعی -->
+<div class="card">
+  <div class="flex flex-col lg:flex-row gap-3 lg:items-center px-5 py-4 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white">تاریخچه تجمیعی</h3>
+      <p class="text-xs text-muted mt-0.5">آپ‌تایم، تاخیر و قطعی‌ها بر اساس ساعت، روز، هفته و ماه</p>
+    </div>
+    <div class="flex gap-1.5 lg:ms-auto" id="history-btns">
+      <button class="btn btn-ghost btn-sm hist-btn" data-p="hour">ساعتی</button>
+      <button class="btn btn-ghost btn-sm hist-btn active-range" data-p="day">روزانه</button>
+      <button class="btn btn-ghost btn-sm hist-btn" data-p="week">هفتگی</button>
+      <button class="btn btn-ghost btn-sm hist-btn" data-p="month">ماهانه</button>
+    </div>
+  </div>
+  <div class="overflow-x-auto max-h-96 overflow-y-auto">
+    <table class="tbl">
+      <thead>
+        <tr><th>بازه</th><th>آپ‌تایم</th><th>میانگین تاخیر</th><th>کمینه</th><th>بیشینه</th><th>تعداد قطعی</th><th>مجموع قطعی</th></tr>
+      </thead>
+      <tbody id="history-tbody">
+        <tr><td colspan="7" class="text-center text-muted py-8">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- مقایسه دوره‌ای -->
+<div class="card p-5">
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <h3 class="font-bold text-white">مقایسه دوره‌ای</h3>
+      <p class="text-xs text-muted mt-0.5" id="cmp-summary">تاخیر روزانه این دوره در برابر دوره قبلی</p>
+    </div>
+    <div class="flex gap-1.5" id="cmp-btns">
+      <button class="btn btn-ghost btn-sm cmp-btn active-range" data-d="7">۷ روز</button>
+      <button class="btn btn-ghost btn-sm cmp-btn" data-d="30">۳۰ روز</button>
+    </div>
+  </div>
+  <div class="h-56"><canvas id="cmpChart"></canvas></div>
+</div>
+
+<!-- traceroute -->
+<div class="card p-5 hidden" id="trace-card">
+  <div class="flex items-center justify-between mb-3">
+    <h3 class="font-bold text-white">مسیر شبکه تا مقصد</h3>
+    <span id="trace-status" class="text-xs text-muted"></span>
+  </div>
+  <div id="trace-map-box" class="mb-4 hidden rounded-xl overflow-hidden border border-line">
+    <svg id="trace-map" class="w-full block" viewBox="0 0 1000 500" dir="ltr"></svg>
+    <div class="flex flex-wrap gap-3 text-xs text-muted px-3 py-2 border-t border-line">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#22c55e"></span> کم از ۵۰ms</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#eab308"></span> ۵۰–۱۵۰ms</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#f97316"></span> ۱۵۰–۴۰۰ms</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#ef4444"></span> بیش از ۴۰۰ms</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#64748b"></span> بدون تاخیر</span>
+    </div>
+  </div>
+  <div id="trace-body" class="text-sm space-y-1 font-mono" dir="ltr"></div>
+</div>
+
+<!-- رویدادها -->
+<div class="card">
+  <div class="px-5 py-4 border-b border-line">
+    <h3 class="font-bold text-white">تاریخچه قطع و وصل</h3>
+    <p class="text-xs text-muted mt-0.5">زمان دقیق هر قطع، مدت آن و زمان بازیابی</p>
+  </div>
+  <div class="overflow-x-auto max-h-80 overflow-y-auto">
+    <table class="tbl">
+      <thead>
+        <tr><th>رویداد</th><th>زمان وقوع</th><th>مدت قطعی</th><th>زمان بازیابی</th><th>جزئیات</th></tr>
+      </thead>
+      <tbody id="events-tbody">
+        <tr><td colspan="5" class="text-center text-muted py-8">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const TID = {{ target_id }};
+const KIND_ROW = {
+  down:  ['✂️ قطع اتصال', 'text-bad'],
+  up:    ['✅ اتصال برقرار', 'text-ok'],
+  degraded:    ['📉 افت کیفیت', 'text-warn'],
+  quality_ok:  ['📈 بازگشت کیفیت', 'text-ok'],
+  port_opened: ['🔓 پورت باز شد', 'text-warn'],
+  port_closed: ['🔒 پورت بسته شد', 'text-warn'],
+  dns_changed: ['🌐 تغییر IP دامنه', 'text-accent'],
+};
+let curMinutes = 1440;
+let latChart = null;
+
+async function loadQuality() {
+  const q = await api(`/api/targets/${TID}/quality?minutes=${curMinutes}`);
+  document.getElementById('q-window').textContent = curMinutes >= 1440
+    ? `بازه ${faNum(Math.round(curMinutes / 1440))} روز` : `بازه ${faNum(curMinutes)} دقیقه`;
+  const lossEl = document.getElementById('q-loss');
+  lossEl.textContent = q.loss_pct == null ? '—' : `${faNum(q.loss_pct)}٪`;
+  lossEl.className = 'text-2xl font-bold mono ' + (q.loss_pct == null ? 'text-muted' : q.loss_pct >= 10 ? 'text-bad' : q.loss_pct >= 3 ? 'text-warn' : 'text-ok');
+  document.getElementById('q-jitter').textContent = q.jitter_ms == null ? '—' : `${faNum(Math.round(q.jitter_ms))} ms`;
+  document.getElementById('q-p50').textContent = q.p50_ms == null ? '—' : `${faNum(Math.round(q.p50_ms))} ms`;
+  document.getElementById('q-p95').textContent = q.p95_ms == null ? '—' : `${faNum(Math.round(q.p95_ms))} ms`;
+  document.getElementById('q-p99').textContent = q.p99_ms == null ? '—' : `${faNum(Math.round(q.p99_ms))} ms`;
+}
+
+async function loadTarget() {
+  const { target: t } = await api(`/api/targets/${TID}`);
+  document.getElementById('t-name').textContent = t.name || t.address;
+  document.getElementById('btn-ports').href = `/ports?address=${encodeURIComponent(t.address)}`;
+  document.getElementById('t-state').outerHTML = stateBadge(t.state, !t.enabled);
+  document.getElementById('t-meta').innerHTML = `
+    <span>آدرس: <span class="num text-slate-300">${esc(t.address)}</span></span>
+    <span>نوع: ${t.kind === 'host' ? 'سیستم LAN' : t.kind === 'domain' ? 'دامنه' : 'IP اینترنتی'}</span>
+    ${t.kind === 'domain' ? `<span>IP فعلی: <span class="num text-slate-300">${esc(t.last_ip || '—')}</span></span>` : ''}
+    <span>فاصله بررسی: ${faNum(t.interval_sec)} ثانیه</span>
+    <span>آخرین بررسی: ${t.last_check ? faTime(t.last_check, true) : '—'}</span>`;
+  document.getElementById('u24').textContent = t.uptime_24h == null ? '—' : `${faNum(t.uptime_24h)}٪`;
+  document.getElementById('u7').textContent = t.uptime_7d == null ? '—' : `${faNum(t.uptime_7d)}٪`;
+  document.getElementById('u30').textContent = t.uptime_30d == null ? '—' : `${faNum(t.uptime_30d)}٪`;
+  document.getElementById('lat-now').textContent = latStr(t.last_latency);
+  document.getElementById('lat-avg').textContent = latStr(t.avg_latency_24h);
+}
+
+async function loadChart() {
+  const { points } = await api(`/api/targets/${TID}/metrics?minutes=${curMinutes}`);
+  const okData = points.filter(p => p.latency != null).map(p => ({ x: p.ts * 1000, y: p.latency }));
+  const failData = points.filter(p => p.ok_rate < 50).map(p => ({ x: p.ts * 1000, y: 0 }));
+  // در بازه‌های کوتاه نقاط را نمایش می‌دهیم
+  const showPoints = curMinutes <= 30;
+
+  const ctx = document.getElementById('latChart');
+  if (latChart) latChart.destroy();
+  latChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'تاخیر (ms)', data: okData,
+          borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.10)',
+          fill: true, tension: .3, pointRadius: showPoints ? 3 : 0,
+          pointBackgroundColor: '#22d3ee', borderWidth: 1.8, spanGaps: false,
+        },
+        {
+          label: 'شکست', data: failData,
+          borderColor: '#fb7185', pointBackgroundColor: '#fb7185',
+          pointRadius: 4, showLine: false,
+        },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false, parsing: false,
+      interaction: HOVER_INTERACTION,
+      scales: {
+        x: {
+          type: 'time', grid: { display: false },
+          ticks: { maxTicksLimit: 10, callback: faTimeTick(curMinutes * 60000) },
+          min: (Date.now() / 1000 - curMinutes * 60) * 1000,
+          max: Date.now(),
+        },
+        y: { beginAtZero: true, title: { display: true, text: 'ms' } },
+      },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const ts = items[0].parsed.x / 1000;
+              const d = new Date(ts * 1000);
+              const date = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(d);
+              const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d);
+              return `${date} — ${time}`;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+async function loadTimeline() {
+  const { segments, minutes } = await api(`/api/targets/${TID}/timeline?minutes=${curMinutes}`);
+  const startTs = (Date.now() / 1000) - minutes * 60;
+  const endTs = Date.now() / 1000;
+  const span = endTs - startTs;
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = segments.map(s => {
+    const st = Math.max(s.start, startTs), en = Math.min(s.end, endTs);
+    const w = (en - st) / span * 100;
+    if (w <= 0) return '';
+    const cls = s.ok === true ? 'seg-ok' : s.ok === false ? 'seg-bad' : 'seg-unknown';
+    return `<div class="seg ${cls}" style="width:${w}%"></div>`;
+  }).join('');
+  document.getElementById('timeline-ticks').innerHTML =
+    [0, .25, .5, .75, 1].map(f => `<span>${faTime(startTs + span * f)}</span>`).join('');
+}
+
+async function loadEvents() {
+  const { events } = await api(`/api/targets/${TID}/events?limit=200`);
+  const tb = document.getElementById('events-tbody');
+  if (!events.length) {
+    tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-8">هنوز رویدادی ثبت نشده.</td></tr>';
+    return;
+  }
+  tb.innerHTML = events.map((e, i) => {
+    const [label, color] = KIND_ROW[e.kind] || [e.kind, ''];
+    return `
+    <tr>
+      <td class="${color} font-semibold">${label}</td>
+      <td class="num text-slate-300">${faDate(e.ts)}</td>
+      <td>${e.kind === 'down' ? (e.duration_sec != null ? faDuration(e.duration_sec) : '<span class="text-bad">ادامه دارد…</span>') : '—'}</td>
+      <td class="num text-slate-400">${e.recovered_ts ? faTime(e.recovered_ts) : '—'}</td>
+      <td class="text-xs text-muted">
+        ${esc(e.detail || '')}
+        ${e.note ? `<div class="mt-1 text-accent">📝 ${esc(e.note)}</div>` : ''}
+        <button class="btn btn-ghost btn-sm mt-1" data-note="${i}">📝 یادداشت</button>
+      </td>
+    </tr>`;
+  }).join('');
+  tb.querySelectorAll('[data-note]').forEach(btn =>
+    btn.addEventListener('click', () => saveNote(events[parseInt(btn.dataset.note)])));
+}
+
+async function saveNote(e) {
+  const note = prompt('یادداشت روی این رویداد (مثلاً علت قطعی):', e.note || '');
+  if (note === null) return;
+  try {
+    await api(`/api/events/${e.id}/note`, { method: 'POST', body: JSON.stringify({ note }) });
+    e.note = note.trim() || null;
+    loadEvents();
+    toast('یادداشت ذخیره شد', 'ok');
+  } catch (err) { toast(err.message, 'bad'); }
+}
+
+document.querySelectorAll('.range-btn').forEach(b => b.addEventListener('click', () => {
+  curMinutes = parseInt(b.dataset.m);
+  document.querySelectorAll('.range-btn').forEach(x => x.classList.remove('active-range'));
+  b.classList.add('active-range');
+  loadChart(); loadTimeline(); loadQuality();
+}));
+
+// ---------- تاریخچه تجمیعی ----------
+const HIST_CFG = {
+  hour:  { days: 2 },
+  day:   { days: 30 },
+  week:  { days: 84 },
+  month: { days: 180 },
+};
+let curPeriod = 'day';
+
+function histLabel(ts) {
+  const d = new Date(ts * 1000);
+  if (curPeriod === 'hour')
+    return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
+  if (curPeriod === 'day')
+    return new Intl.DateTimeFormat('fa-IR', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  if (curPeriod === 'week')
+    return 'هفته ' + new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'short' }).format(d);
+  return new Intl.DateTimeFormat('fa-IR', { month: 'long', year: 'numeric' }).format(d);
+}
+
+function uptimeClass(u) {
+  if (u == null) return 'text-muted';
+  if (u >= 99) return 'text-ok';
+  if (u >= 95) return 'text-warn';
+  return 'text-bad';
+}
+
+async function loadHistory() {
+  const cfg = HIST_CFG[curPeriod];
+  const { rows } = await api(`/api/targets/${TID}/history?period=${curPeriod}&days=${cfg.days}`);
+  const tb = document.getElementById('history-tbody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-8">داده‌ای برای این بازه ثبت نشده است.</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.slice().reverse().map(r => `
+    <tr>
+      <td class="font-semibold text-slate-200 whitespace-nowrap">${histLabel(r.ts_start)}${r.ongoing ? ' <span class="badge badge-down"><span class="dot"></span>قطع جاری</span>' : ''}</td>
+      <td class="font-bold ${uptimeClass(r.uptime)}">${r.uptime == null ? '—' : `${faNum(r.uptime)}٪`}</td>
+      <td class="num">${latStr(r.lat_avg)}</td>
+      <td class="num text-slate-400">${latStr(r.lat_min)}</td>
+      <td class="num text-slate-400">${latStr(r.lat_max)}</td>
+      <td>${r.downs ? `<span class="text-bad font-semibold">${faNum(r.downs)}</span>` : '<span class="text-ok">۰</span>'}</td>
+      <td>${r.down_sec ? faDuration(r.down_sec) : '<span class="text-ok">—</span>'}</td>
+    </tr>`).join('');
+}
+
+document.querySelectorAll('.hist-btn').forEach(b => b.addEventListener('click', () => {
+  curPeriod = b.dataset.p;
+  document.querySelectorAll('.hist-btn').forEach(x => x.classList.remove('active-range'));
+  b.classList.add('active-range');
+  loadHistory();
+}));
+
+// ---------- مقایسه دوره‌ای ----------
+let cmpChart = null;
+let cmpDays = 7;
+
+async function loadComparison() {
+  const { current, previous, summary } = await api(`/api/targets/${TID}/comparison?days=${cmpDays}`);
+  const curData = current.filter(r => r.lat_avg != null).map(r => ({ x: r.ts_start * 1000, y: r.lat_avg }));
+  const prevData = previous.filter(r => r.lat_avg != null).map(r => ({ x: (r.ts_start + cmpDays * 86400) * 1000, y: r.lat_avg }));
+  const ctx = document.getElementById('cmpChart');
+  if (cmpChart) cmpChart.destroy();
+  cmpChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: [
+        { label: `این ${cmpDays === 7 ? 'هفته' : 'دوره'}`, data: curData,
+          borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.08)', fill: true,
+          tension: .3, pointRadius: 2, borderWidth: 1.8 },
+        { label: 'دوره قبل', data: prevData,
+          borderColor: '#94a3b8', borderDash: [5, 4], tension: .3, pointRadius: 0, borderWidth: 1.5 },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false, parsing: false,
+      interaction: HOVER_INTERACTION,
+      scales: {
+        x: {
+          type: 'time', grid: { display: false },
+          ticks: { maxTicksLimit: 8, callback: faTimeTick(cmpDays * 86400000) },
+        },
+        y: { beginAtZero: true, title: { display: true, text: 'ms' } },
+      },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const d = new Date(items[0].parsed.x);
+              const date = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(d);
+              const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit' }).format(d);
+              return `${date} — ${time}`;
+            },
+          },
+        },
+      },
+    },
+  });
+  const s = summary, p = s.previous;
+  const fmtU = (u) => u == null ? '—' : `${faNum(u)}٪`;
+  const fmtL = (l) => l == null ? '—' : `${faNum(Math.round(l))} ms`;
+  document.getElementById('cmp-summary').innerHTML =
+    `این دوره: آپ‌تایم <span class="text-ok font-bold">${fmtU(s.current.avg_uptime)}</span>` +
+    ` و تاخیر <span class="text-accent font-bold">${fmtL(s.current.avg_latency)}</span>` +
+    ` — دوره قبل: آپ‌تایم <span class="font-bold">${fmtU(p.avg_uptime)}</span>` +
+    ` و تاخیر <span class="font-bold">${fmtL(p.avg_latency)}</span>` +
+    ` — قطعی: ${faNum(s.current.downs)} در برابر ${faNum(p.downs)}`;
+}
+
+document.querySelectorAll('.cmp-btn').forEach(b => b.addEventListener('click', () => {
+  cmpDays = parseInt(b.dataset.d);
+  document.querySelectorAll('.cmp-btn').forEach(x => x.classList.remove('active-range'));
+  b.classList.add('active-range');
+  loadComparison();
+}));
+
+document.getElementById('btn-check').addEventListener('click', async () => {
+  try {
+    await api(`/api/targets/${TID}/check-now`, { method: 'POST' });
+    loadTarget(); loadEvents(); toast('بررسی انجام شد', 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+document.getElementById('btn-trace').addEventListener('click', async () => {
+  const card = document.getElementById('trace-card');
+  const status = document.getElementById('trace-status');
+  const body = document.getElementById('trace-body');
+  const mapBox = document.getElementById('trace-map-box');
+  card.classList.remove('hidden');
+  card.scrollIntoView({ block: 'start' });
+  document.getElementById('btn-trace').disabled = true;
+  status.textContent = 'در حال ردیابی… (تا ۴۵ ثانیه)';
+  body.innerHTML = '<div class="spinner inline-block"></div>';
+  mapBox.classList.add('hidden');
+  try {
+    const { hops, address } = await api(`/api/targets/${TID}/traceroute/geo`);
+    status.textContent = `${faNum(hops.length)} گره`;
+    if (!hops.length) {
+      body.innerHTML = '<span class="text-muted">هیچ گره‌ای پاسخ نداد.</span>';
+      return;
+    }
+    renderTraceList(hops);
+    await renderTraceMap(hops);
+  } catch (e) {
+    status.textContent = '';
+    body.innerHTML = `<span class="text-bad">${esc(e.message)}</span>`;
+  }
+  document.getElementById('btn-trace').disabled = false;
+});
+
+// ---------- traceroute غنی‌شده: لیست + نقشه ----------
+
+const flagEmoji = (cc) => cc ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : '';
+const latColor = (ms) => ms == null ? '#64748b' : ms < 50 ? '#22c55e' : ms < 150 ? '#eab308' : ms < 400 ? '#f97316' : '#ef4444';
+
+function renderTraceList(hops) {
+  document.getElementById('trace-body').innerHTML = hops.map(h => `
+    <div class="flex items-center gap-3 flex-wrap">
+      <span class="text-muted w-7">${faNum(h.hop)}.</span>
+      ${h.country_code ? `<span class="text-base" title="${esc(h.country || '')}">${flagEmoji(h.country_code)}</span>` : '<span class="w-5 text-center text-muted">·</span>'}
+      <span class="text-slate-200">${h.ip ? esc(h.ip) : '<span class="text-muted">* * *</span>'}</span>
+      ${h.hostname ? `<span class="text-slate-400 text-xs">${esc(h.hostname)}</span>` : ''}
+      ${h.public
+        ? (h.country
+            ? `<span class="text-xs text-muted">${esc(h.city || h.country)}</span>`
+            : '<span class="text-xs text-muted">مکان نامشخص</span>')
+        : '<span class="text-xs text-accent">شبکه داخلی</span>'}
+      ${h.as ? `<span class="text-xs text-slate-400" title="${esc(h.isp || '')}">${esc(h.as)}</span>` : ''}
+      ${h.proxy ? '<span class="badge badge-unknown" title="پروکسی/VPN">🎭</span>' : ''}
+      ${h.hosting ? '<span class="badge badge-unknown" title="دیتاسنتر">🏭</span>' : ''}
+      ${h.mobile ? '<span class="badge badge-unknown" title="موبایل">📱</span>' : ''}
+      ${h.latency_ms != null ? `<span class="ms-auto font-bold" style="color:${latColor(h.latency_ms)}">${faNum(Math.round(h.latency_ms))} ms</span>` : ''}
+    </div>`).join('');
+}
+
+let worldPathsCache = null;
+
+async function loadWorldPaths() {
+  if (worldPathsCache) return worldPathsCache;
+  const topo = await (await fetch('/static/vendor/world-countries-110m.json')).json();
+  const tr = topo.transform;
+  const decodeArc = (arc) => {
+    let x = 0, y = 0;
+    return arc.map(([dx, dy]) => { x += dx; y += dy; return [x * tr.scale[0] + tr.translate[0], y * tr.scale[1] + tr.translate[1]]; });
+  };
+  const arcs = topo.arcs.map(decodeArc);
+  const ringOf = (i) => i >= 0 ? arcs[i] : arcs[~i].slice().reverse();
+  const paths = [];
+  for (const g of topo.objects.countries.geometries) {
+    const polys = g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : [];
+    for (const poly of polys) for (const ring of poly) {
+      const pts = ring.flatMap(ringOf).map(([lon, lat]) =>
+        `${((lon + 180) / 360 * 1000).toFixed(1)},${((90 - lat) / 180 * 500).toFixed(1)}`);
+      paths.push('M' + pts.join('L') + 'Z');
+    }
+  }
+  worldPathsCache = paths;
+  return paths;
+}
+
+async function renderTraceMap(hops) {
+  const geo = hops.filter(h => h.lat != null && h.lon != null);
+  const mapBox = document.getElementById('trace-map-box');
+  if (geo.length < 2) {  // حداقل ۲ نقطه جغرافیایی برای ترسیم مسیر
+    mapBox.classList.add('hidden');
+    return;
+  }
+  const paths = await loadWorldPaths();
+  const svg = document.getElementById('trace-map');
+  const proj = ([lon, lat]) => [(lon + 180) / 360 * 1000, (90 - lat) / 180 * 500];
+
+  // زوم خودکار روی محدوده مسیر
+  const xs = geo.map(h => proj([h.lon, h.lat])[0]), ys = geo.map(h => proj([h.lon, h.lat])[1]);
+  const pad = 120;
+  const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad;
+  const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad;
+  const w = Math.max(maxX - minX, 250), h = Math.max(maxY - minY, 160);
+  svg.setAttribute('viewBox', `${minX.toFixed(0)} ${minY.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}`);
+
+  const route = geo.map(h => proj([h.lon, h.lat]));
+  const lineD = route.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+
+  svg.innerHTML =
+    paths.map(d => `<path d="${d}" fill="#16202f" stroke="#2b3a4d" stroke-width="0.7"/>`).join('') +
+    `<path d="${lineD}" fill="none" stroke="#22d3ee" stroke-width="1.6" opacity="0.85" stroke-dasharray="4 2"/>` +
+    geo.map((hp, i) => {
+      const p = route[i];
+      return `<g><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="${latColor(hp.latency_ms)}"
+        stroke="#0b1220" stroke-width="1">
+        <title>Hop ${hp.hop} — ${esc(hp.ip)}${hp.country ? ' — ' + esc(hp.country) + (hp.city ? ' / ' + esc(hp.city) : '') : ''}${hp.as ? ' — ' + esc(hp.as) : ''}${hp.latency_ms != null ? ' — ' + Math.round(hp.latency_ms) + 'ms' : ''}</title>
+      </circle></g>`;
+    }).join('');
+  mapBox.classList.remove('hidden');
+}
+
+document.getElementById('btn-del').addEventListener('click' , async () => {
+  if (!confirm('حذف این تارگت و کل تاریخچه آن؟')) return;
+  await api(`/api/targets/${TID}`, { method: 'DELETE' });
+  location.href = '/targets';
+});
+
+onWS('target_state', (m) => { if (m.target_id === TID) { loadTarget(); loadEvents(); } });
+onWS('metric', (m) => { if (m.target_id === TID) document.getElementById('lat-now').textContent = latStr(m.latency_ms); });
+onWS('event', (m) => { if (m.event.target_id === TID) loadEvents(); });
+
+loadTarget(); loadChart(); loadTimeline(); loadEvents(); loadHistory(); loadQuality(); loadComparison();
+</script>
+<style>
+.active-range { background: rgba(34,211,238,.15) !important; color: #22d3ee !important; border-color: rgba(34,211,238,.35) !important; }
+</style>
+{% endblock %}

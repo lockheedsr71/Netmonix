@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 max-w-5xl">
+  <div class="card p-5">
+    <div class="flex items-center gap-4 mb-4">
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 flex items-center justify-center shadow-glow">
+        <svg class="w-8 h-8 text-slate-900" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0v-4m0-14v4m9 10a9 9 0 00-4-8.66M3 12a9 9 0 014-8.66"/></svg>
+      </div>
+      <div>
+        <h3 class="text-xl font-bold text-white">NetMoniX</h3>
+        <p class="text-sm text-muted">سامانه مانیتورینگ شبکه</p>
+        <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/30 text-accent text-xs font-semibold">نسخه 1.1.0</span>
+      </div>
+    </div>
+
+    <div class="text-sm text-muted space-y-2 leading-7">
+      <p>مانیتورینگ کامل شبکه و اینترنت با داشبورد وب فارسی: کشف خودکار دستگاه‌ها با اسکن رنج، شناسایی عمیق (OS، SNMP، SMB، بنر سرویس‌ها)، رصد اتصال سیستم‌ها و دامنه‌های اینترنتی با تشخیص هوشمند علت قطعی، نقشه جغرافیایی مسیر (Traceroute)، پایش کیفیت اینترنت (Loss/Jitter/p95)، اسکن پورت TCP، پنجره تعمیرات و اعلان‌های تلگرام/وب‌هوک — همه بدون نیاز به دسترسی Administrator.</p>
+      <p class="text-xs">SQLite / FastAPI / Chart.js — کاملاً آفلاین (کتابخانه‌ها لوکال)</p>
+    </div>
+
+    <div class="mt-5 pt-4 border-t border-line text-sm space-y-2">
+      <div class="flex items-center gap-2">
+        <span class="text-muted w-24 shrink-0">وب‌سایت:</span>
+        <a href="https://software.foxnet.ir" target="_blank" rel="noopener" class="text-accent hover:underline mono" dir="ltr">software.foxnet.ir</a>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-muted w-24 shrink-0">تولیدکننده:</span>
+        <span class="text-slate-200">FOXNET Group Ltd.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-bold text-white mb-3">نکات استفاده</h3>
+    <ul class="text-sm text-muted space-y-2 list-disc list-inside leading-7">
+      <li>اسکن رنج بزرگ (مثل /16) زمان‌بر است؛ برای LAN از /24 استفاده کنید.</li>
+      <li>برخی دستگاه‌ها ICMP را پاسخ نمی‌دهند — به‌صورت خودکار TCP-Ping روی پورت‌های رایج انجام می‌شود.</li>
+      <li>MAC و سازنده فقط برای دستگاه‌های همان زیرشبکه از جدول ARP قابل دریافت است.</li>
+      <li>تشخیص قطع با شمارش خطاهای متوالی انجام می‌شود تا flapping false positive ایجاد نشود.</li>
+      <li>فهرست کامل نرم‌افزارهای نصب‌شده بدون credential (WMI/ایجنت) قابل استخراج نیست؛ SNMP بهترین منبع اطلاعات تجهیزات شبکه است.</li>
+    </ul>
+    <div class="mt-6 pt-4 border-t border-line text-center">
+      <p class="text-xs text-slate-400" dir="ltr">Copy right (C) 1992-2027 By FOXNET Group Ltd.</p>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

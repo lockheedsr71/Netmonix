@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 max-w-5xl">
+  <div class="card p-5">
+    <h3 class="font-bold text-white mb-1">تنظیمات مانیتورینگ</h3>
+    <p class="text-xs text-muted mb-5">پس از ذخیره، فوراً اعمال می‌شود (بدون نیاز به ری‌استارت)</p>
+
+    <div class="space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-muted block mb-1">فاصله پیش‌فرض بررسی (ثانیه)</label>
+          <input id="s-default_interval" type="number" class="inp mono">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">Timeout هر پینگ (میلی‌ثانیه)</label>
+          <input id="s-ping_timeout_ms" type="number" class="inp mono">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">خطاهای متوالی برای اعلام قطع</label>
+          <input id="s-fail_threshold" type="number" class="inp mono">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">موفقیت‌های متوالی برای اعلام وصل</label>
+          <input id="s-ok_threshold" type="number" class="inp mono">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">نگهداری متریک‌ها (روز)</label>
+          <input id="s-metric_retention_days" type="number" class="inp mono">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">پورت‌های پیش‌فرض</label>
+          <input id="s-default_ports" class="inp mono" dir="ltr">
+        </div>
+      </div>
+      <div class="pt-4 border-t border-line">
+        <label class="flex items-center gap-2 cursor-pointer mb-3">
+          <input id="s-q_enabled" type="checkbox" class="w-4 h-4 accent-cyan-400">
+          <span class="text-sm font-bold text-white">هشدار افت کیفیت</span>
+        </label>
+        <p class="text-xs text-muted mb-3">جدا از قطعی — وقتی loss یا تاخیر p95 در چک‌های اخیر از آستانه عبور کند</p>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="text-xs text-muted block mb-1">Loss بیش از (٪)</label>
+            <input id="s-q_loss_pct" type="number" min="1" max="100" class="inp mono">
+          </div>
+          <div>
+            <label class="text-xs text-muted block mb-1">p95 بیش از (ms)</label>
+            <input id="s-q_latency_ms" type="number" min="20" max="10000" class="inp mono">
+          </div>
+          <div>
+            <label class="text-xs text-muted block mb-1">تعداد چک پنجره</label>
+            <input id="s-q_window" type="number" min="5" max="240" class="inp mono">
+          </div>
+        </div>
+      </div>
+      <div class="pt-4 border-t border-line">
+        <label class="flex items-center gap-2 cursor-pointer mb-3">
+          <input id="s-snmp_enabled" type="checkbox" class="w-4 h-4 accent-cyan-400">
+          <span class="text-sm font-bold text-white">SNMP در شناسایی دستگاه‌ها</span>
+        </label>
+        <p class="text-xs text-muted mb-3">اگر روتر/سوئیچ/پرینتر SNMP داشته باشد، OS، سازنده، نام سیستم و Uptime دقیق استخراج می‌شود (SNMP v2c)</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-muted block mb-1">Community</label>
+            <input id="s-snmp_community" class="inp mono" dir="ltr" placeholder="public">
+          </div>
+        </div>
+      </div>
+      <div class="pt-4 border-t border-line">
+        <label class="flex items-center gap-2 cursor-pointer mb-3">
+          <input id="s-ssl_enabled" type="checkbox" class="w-4 h-4 accent-cyan-400">
+          <span class="text-sm font-bold text-white">مانیتورینگ گواهی SSL</span>
+        </label>
+        <p class="text-xs text-muted mb-3">چک دوره‌ای گواهی تارگت‌های دامنه — هشدار در ۷ و ۳ روز مانده به انقضا و اعلام تمدید</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-muted block mb-1">فاصله چک (ساعت)</label>
+            <input id="s-ssl_interval_hours" type="number" min="1" max="168" class="inp mono">
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer text-sm self-end pb-2">
+            <input id="s-tg_notify_ssl" type="checkbox" class="w-4 h-4 accent-cyan-400"> اعلان تلگرام SSL
+          </label>
+        </div>
+      </div>
+      <button id="btn-save" class="btn btn-primary">ذخیره تنظیمات</button>
+    </div>
+
+    <div class="mt-6 pt-5 border-t border-line">
+      <h3 class="font-bold text-white mb-3">حساب کاربری</h3>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-muted block mb-1">رمز فعلی</label>
+          <input id="pw-current" type="password" class="inp" autocomplete="current-password">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">رمز جدید (حداقل ۸ کاراکتر)</label>
+          <input id="pw-new" type="password" class="inp" autocomplete="new-password">
+        </div>
+      </div>
+      <button id="btn-pw" class="btn btn-ghost mt-3">تغییر رمز عبور</button>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-1">
+      <h3 class="font-bold text-white">اعلان تلگرام</h3>
+      <label class="flex items-center gap-2 text-sm cursor-pointer select-none">
+        <input id="s-tg_enabled" type="checkbox" class="w-4 h-4 accent-cyan-400">
+        <span>فعال</span>
+      </label>
+    </div>
+    <p class="text-xs text-muted mb-5">اعلان قطع/وصل و پورت‌ها + دستورات /status و /uptime</p>
+
+    <div class="space-y-4">
+      <div>
+        <label class="text-xs text-muted block mb-1">Bot Token (@BotFather) <span id="tg-token-hint" class="text-accent"></span></label>
+        <input id="s-tg_bot_token" type="password" class="inp mono" placeholder="123456:ABC-DEF…" dir="ltr"
+               placeholder-dir="ltr">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-muted block mb-1">Chat ID</label>
+          <div class="flex gap-1.5">
+            <input id="s-tg_chat_id" class="inp mono" placeholder="123456789" dir="ltr">
+            <button id="btn-get-chats" class="btn btn-ghost btn-sm" title="دریافت خودکار">🔍</button>
+          </div>
+          <div id="tg-chats" class="mt-1.5 space-y-1"></div>
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">پروکسی (اختیاری)</label>
+          <input id="s-tg_proxy" class="inp mono" placeholder="socks5://127.0.0.1:1080" dir="ltr">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-2 border-t border-line">
+        <label class="flex items-center gap-2 cursor-pointer"><input id="s-tg_notify_down" type="checkbox" class="w-4 h-4 accent-cyan-400"> اعلان قطع اتصال</label>
+        <label class="flex items-center gap-2 cursor-pointer"><input id="s-tg_notify_up" type="checkbox" class="w-4 h-4 accent-cyan-400"> اعلان بازگشت اتصال</label>
+        <label class="flex items-center gap-2 cursor-pointer"><input id="s-tg_notify_port" type="checkbox" class="w-4 h-4 accent-cyan-400"> باز/بسته شدن پورت</label>
+        <label class="flex items-center gap-2 cursor-pointer"><input id="s-tg_notify_dns" type="checkbox" class="w-4 h-4 accent-cyan-400"> تغییر IP دامنه</label>
+        <label class="flex items-center gap-2 cursor-pointer"><input id="s-tg_notify_newdev" type="checkbox" class="w-4 h-4 accent-cyan-400"> دستگاه جدید در اسکن</label>
+        <label class="flex items-center gap-2 cursor-pointer"><input id="s-tg_daily_report" type="checkbox" class="w-4 h-4 accent-cyan-400"> گزارش روزانه</label>
+        <div class="flex items-center gap-2 col-span-2 lg:col-span-1">
+          <span class="text-muted text-xs">ساعت گزارش:</span>
+          <input id="s-tg_report_hour" type="number" min="0" max="23" class="inp mono w-20">
+        </div>
+      </div>
+
+      <div class="flex gap-2 flex-wrap pt-2 border-t border-line">
+        <button id="btn-tg-save" class="btn btn-primary">ذخیره تلگرام</button>
+        <button id="btn-tg-test" class="btn btn-ghost">پیام آزمایشی</button>
+        <button id="btn-tg-report" class="btn btn-ghost">گزارش آزمایشی</button>
+      </div>
+      <p class="text-xs text-muted">برای گرفتن Chat ID: اول به ربات خود یک پیام بدهید، سپس 🔍 را بزنید.</p>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-1">
+      <h3 class="font-bold text-white">وب‌هوک (Webhook)</h3>
+      <label class="flex items-center gap-2 text-sm cursor-pointer select-none">
+        <input id="s-wh_enabled" type="checkbox" class="w-4 h-4 accent-cyan-400">
+        <span>فعال</span>
+      </label>
+    </div>
+    <p class="text-xs text-muted mb-5">ارسال همه رویدادها به URL دلخواه — سازگار با Slack و Discord و هر API وب</p>
+
+    <div class="space-y-4">
+      <div>
+        <label class="text-xs text-muted block mb-1">URL مقصد</label>
+        <input id="s-wh_url" class="inp mono" placeholder="https://example.com/webhook" dir="ltr">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">قالب ارسال</label>
+        <select id="s-wh_format" class="inp w-48">
+          <option value="generic">Generic JSON (همه‌کاره)</option>
+          <option value="slack">Slack (فیلد text)</option>
+          <option value="discord">Discord (فیلد content)</option>
+        </select>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <button id="btn-wh-save" class="btn btn-primary">ذخیره وب‌هوک</button>
+        <button id="btn-wh-test" class="btn btn-ghost">رویداد آزمایشی</button>
+      </div>
+      <p class="text-xs text-muted">Generic JSON شامل text، title، kind، target و ts است.</p>
+    </div>
+  </div>
+
+  <div class="card p-5 xl:col-span-2">
+    <div class="flex items-center justify-between mb-1">
+      <h3 class="font-bold text-white">پنجره تعمیرات (Maintenance)</h3>
+    </div>
+    <p class="text-xs text-muted mb-5">در این بازه‌ها اعلان قطعی ارسال نمی‌شود و رویداد «معلوم‌العلت» ثبت می‌شود</p>
+
+    <div class="space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div>
+          <label class="text-xs text-muted block mb-1">عنوان</label>
+          <input id="mw-title" class="inp" placeholder="مثلاً تغییر مودم">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">تارگت (خالی = همه)</label>
+          <select id="mw-target" class="inp"><option value="">همه تارگت‌ها</option></select>
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">شروع</label>
+          <input id="mw-start" type="datetime-local" class="inp mono" dir="ltr">
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">پایان</label>
+          <input id="mw-end" type="datetime-local" class="inp mono" dir="ltr">
+        </div>
+        <div class="flex items-end">
+          <button id="btn-mw-add" class="btn btn-primary w-full">افزودن پنجره</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto max-h-64 overflow-y-auto">
+        <table class="tbl">
+          <thead><tr><th>عنوان</th><th>تارگت</th><th>شروع</th><th>پایان</th><th>وضعیت</th><th></th></tr></thead>
+          <tbody id="mw-tbody"><tr><td colspan="6" class="text-center text-muted py-6">—</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="space-y-4">
+    <div class="card p-5">
+      <h3 class="font-bold text-white mb-3">نکات استفاده</h3>
+      <ul class="text-sm text-muted space-y-2 list-disc list-inside leading-7">
+        <li>اسکن رنج بزرگ (مثل /16) زمان‌بر است؛ برای LAN از /24 استفاده کنید.</li>
+        <li>برخی دستگاه‌ها ICMP را پاسخ نمی‌دهند — به‌صورت خودکار TCP-Ping روی پورت‌های رایج انجام می‌شود.</li>
+        <li>MAC و سازنده فقط برای دستگاه‌های همان زیرشبکه از جدول ARP قابل دریافت است.</li>
+        <li>تشخیص قطع با شمارش خطاهای متوالی انجام می‌شود تا flapping false positive ایجاد نشود.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const FIELDS = ['default_interval', 'ping_timeout_ms', 'fail_threshold', 'ok_threshold', 'metric_retention_days', 'default_ports', 'q_loss_pct', 'q_latency_ms', 'q_window', 'snmp_community', 'ssl_interval_hours'];
+const TG_TEXT = ['tg_bot_token', 'tg_chat_id', 'tg_proxy', 'tg_report_hour'];
+const TG_TOGGLE = ['tg_enabled', 'tg_notify_down', 'tg_notify_up', 'tg_notify_port', 'tg_notify_dns', 'tg_notify_newdev', 'tg_notify_quality', 'tg_daily_report', 'q_enabled', 'wh_enabled', 'snmp_enabled', 'ssl_enabled', 'tg_notify_ssl'];
+const WH_TEXT = ['wh_url'];
+
+async function load() {
+  const s = await api('/api/settings');
+  FIELDS.forEach(k => { const el = document.getElementById('s-' + k); if (el) el.value = s[k]; });
+  TG_TEXT.forEach(k => { const el = document.getElementById('s-' + k); if (el) el.value = s[k] || ''; });
+  TG_TOGGLE.forEach(k => { const el = document.getElementById('s-' + k); if (el) el.checked = s[k] === '1'; });
+  WH_TEXT.forEach(k => { const el = document.getElementById('s-' + k); if (el) el.value = s[k] || ''; });
+  const fmt = document.getElementById('s-wh_format'); if (fmt) fmt.value = s.wh_format || 'generic';
+  const hint = document.getElementById('tg-token-hint');
+  hint.textContent = s.tg_bot_token_set ? `(ذخیره شده: ${s.tg_bot_token_hint})` : '';
+  await loadTargets(); loadWindows();
+}
+
+function collect() {
+  const body = {};
+  FIELDS.forEach(k => {
+    const el = document.getElementById('s-' + k);
+    if (el) body[k] = (k === 'default_ports' || k === 'snmp_community') ? el.value : parseInt(el.value);
+  });
+  TG_TOGGLE.forEach(k => {
+    const el = document.getElementById('s-' + k);
+    if (el) body[k] = el.checked ? '1' : '0';
+  });
+  TG_TEXT.forEach(k => {
+    const el = document.getElementById('s-' + k);
+    if (el && el.value !== '') body[k] = k === 'tg_report_hour' ? parseInt(el.value) : el.value;
+  });
+  WH_TEXT.forEach(k => {
+    const el = document.getElementById('s-' + k);
+    if (el && el.value !== '') body[k] = el.value;
+  });
+  const fmt = document.getElementById('s-wh_format');
+  if (fmt) body.wh_format = fmt.value;
+  return body;
+}
+
+async function save() {
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify(collect()) });
+    toast('تنظیمات ذخیره شد — ربات در صورت فعال بودن راه‌اندازی شد', 'ok');
+    load();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+document.getElementById('btn-save').addEventListener('click', save);
+document.getElementById('btn-tg-save').addEventListener('click', save);
+
+document.getElementById('btn-tg-test').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-tg-test');
+  btn.disabled = true;
+  try {
+    await save();
+    await api('/api/telegram/test', { method: 'POST' });
+    toast('پیام آزمایشی ارسال شد — تلگرام را چک کنید', 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+  btn.disabled = false;
+});
+
+document.getElementById('btn-tg-report').addEventListener('click', async () => {
+  try {
+    await save();
+    await api('/api/telegram/report', { method: 'POST' });
+    toast('گزارش ارسال شد — تلگرام را چک کنید', 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+document.getElementById('btn-get-chats').addEventListener('click', async () => {
+  const box = document.getElementById('tg-chats');
+  box.innerHTML = '<span class="spinner inline-block"></span>';
+  try {
+    const { chats } = await api('/api/telegram/chats');
+    box.innerHTML = chats.length
+      ? chats.map(c => `<button class="px-2 py-1 rounded-lg bg-white/5 border border-line hover:bg-white/10 text-xs w-full text-right" onclick="document.getElementById('s-tg_chat_id').value='${c.chat_id}'; document.getElementById('tg-chats').innerHTML=''">${esc(c.title)} — <span class="mono">${c.chat_id}</span></button>`).join('')
+      : 'ابتدا به ربات پیام دهید، سپس دوباره 🔍';
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+});
+
+document.getElementById('btn-pw').addEventListener('click', async () => {
+  const current = document.getElementById('pw-current').value;
+  const nw = document.getElementById('pw-new').value;
+  if (!current || !nw) return toast('رمز فعلی و جدید را وارد کنید', 'info');
+  try {
+    await api('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ current, new: nw }) });
+    toast('رمز عبور تغییر کرد', 'ok');
+    document.getElementById('pw-current').value = '';
+    document.getElementById('pw-new').value = '';
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+// ---------- وب‌هوک ----------
+document.getElementById('btn-wh-save').addEventListener('click', save);
+
+document.getElementById('btn-wh-test').addEventListener('click', async () => {
+  try {
+    await save();
+    await api('/api/webhook/test', { method: 'POST' });
+    toast('رویداد آزمایشی در صف ارسال شد — مقصد را چک کنید', 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+// ---------- پنجره تعمیرات ----------
+async function loadTargets() {
+  try {
+    const { targets } = await api('/api/targets');
+    const sel = document.getElementById('mw-target');
+    sel.innerHTML = '<option value="">همه تارگت‌ها</option>' +
+      targets.map(t => `<option value="${t.id}">${esc(t.name || t.address)}</option>`).join('');
+  } catch (e) { /* ignore */ }
+}
+
+function dtLocalToTs(v) {
+  if (!v) return null;
+  return Math.floor(new Date(v).getTime() / 1000);
+}
+
+function tsToDtLocal(ts) {
+  const d = new Date(ts * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function loadWindows() {
+  const { windows } = await api('/api/maintenance');
+  const tb = document.getElementById('mw-tbody');
+  if (!windows.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-6">پنجره‌ای ثبت نشده است.</td></tr>';
+    return;
+  }
+  tb.innerHTML = windows.map(w => `
+    <tr>
+      <td class="font-semibold text-slate-200">${esc(w.title || '—')}</td>
+      <td>${w.target_name ? esc(w.target_name) : '<span class="text-accent">همه تارگت‌ها</span>'}</td>
+      <td class="num text-slate-300 whitespace-nowrap">${faDate(w.start_ts)}</td>
+      <td class="num text-slate-300 whitespace-nowrap">${faDate(w.end_ts)}</td>
+      <td>${w.active
+        ? '<span class="badge badge-up"><span class="dot"></span>فعال</span>'
+        : w.end_ts < Date.now() / 1000
+          ? '<span class="text-muted text-xs">تمام‌شده</span>'
+          : '<span class="text-warn text-xs">آینده</span>'}</td>
+      <td><button class="btn btn-danger btn-sm" data-mw-del="${w.id}">حذف</button></td>
+    </tr>`).join('');
+  tb.querySelectorAll('[data-mw-del]').forEach(btn => btn.addEventListener('click', async () => {
+    try {
+      await api(`/api/maintenance/${btn.dataset.mwDel}`, { method: 'DELETE' });
+      toast('پنجره حذف شد', 'ok');
+      loadWindows();
+    } catch (e) { toast(e.message, 'bad'); }
+  }));
+}
+
+document.getElementById('btn-mw-add').addEventListener('click', async () => {
+  const start = dtLocalToTs(document.getElementById('mw-start').value);
+  const end = dtLocalToTs(document.getElementById('mw-end').value);
+  if (!start || !end) return toast('زمان شروع و پایان را انتخاب کنید', 'info');
+  const body = {
+    title: document.getElementById('mw-title').value.trim(),
+    target_id: document.getElementById('mw-target').value ? parseInt(document.getElementById('mw-target').value) : null,
+    start_ts: start,
+    end_ts: end,
+    note: '',
+  };
+  try {
+    await api('/api/maintenance', { method: 'POST', body: JSON.stringify(body) });
+    toast('پنجره تعمیرات ثبت شد', 'ok');
+    document.getElementById('mw-title').value = '';
+    loadWindows();
+  } catch (e) { toast(e.message, 'bad'); }
+});
+
+load();
+</script>
+{% endblock %}

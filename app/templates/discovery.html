@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- فرم اسکن -->
+<div class="card p-5">
+  <div class="flex flex-col lg:flex-row gap-3 lg:items-end">
+    <div class="flex-1">
+      <label class="text-sm text-slate-300 block mb-1.5">رنج شبکه (CIDR، رنج یا تک IP)</label>
+      <input id="cidr" class="inp mono" placeholder="مثال: 192.168.1.0/24 یا 192.168.1.10-50" dir="ltr">
+      <div class="mt-2 flex flex-wrap gap-2 text-xs" id="quick-ranges"></div>
+    </div>
+    <div class="flex gap-2">
+      <button id="btn-scan" class="btn btn-primary min-w-32">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
+        شروع اسکن
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-4 hidden" id="progress-box">
+    <div class="flex items-center justify-between text-xs text-muted mb-1.5">
+      <span id="progress-label">در حال اسکن…</span>
+      <span id="progress-count" class="mono"></span>
+    </div>
+    <div class="progress"><div id="progress-bar" style="width:0%"></div></div>
+  </div>
+</div>
+
+<!-- جدول نتایج -->
+<div class="card">
+  <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white">دستگاه‌های کشف‌شده</h3>
+      <p class="text-xs text-muted mt-0.5" id="devices-subtitle">دستگاه‌های روی‌شده در اسکن‌ها — همراه با MAC، سازنده و نام میزبان</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="f-status" class="inp w-40">
+        <option value="">همه دستگاه‌ها</option>
+        <option value="up">متصل</option>
+        <option value="offline">خارج‌شده</option>
+        <option value="unknown">نامشخص</option>
+      </select>
+      <span id="devices-count" class="text-xs text-muted whitespace-nowrap"></span>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>وضعیت</th>
+          <th>آدرس / میزبان</th>
+          <th>MAC / سازنده</th>
+          <th>تاخیر</th>
+          <th>روش</th>
+          <th>آخرین دیدن</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="devices-tbody">
+        <tr><td colspan="7" class="text-center text-muted py-8">هنوز اسکنی انجام نشده — رنج شبکه را وارد کنید.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const tbody = document.getElementById('devices-tbody');
+let allDevices = [];
+
+// نشان وضعیت واقعی دستگاه + بستن/بازشدن گروه‌ها
+const ipVal = (ip) => ip.split('.').every(o => o !== '' && !isNaN(+o))
+  ? ip.split('.').reduce((acc, o) => acc * 256 + (+o), 0) : 0;
+const ipPrefix = (ip) => {
+  const p = ip.split('.');
+  return p.length === 4 && ip.match(/^\d+\.\d+\.\d+\.\d+$/) ? `${p[0]}.${p[1]}.${p[2]}.x` : 'دیگر';
+};
+
+function deviceRow(d, cls = '') {
+  // ستون هویت دوسطحی: IP + (MAC · سازنده) در خط کوچک — ردیف فشرده تک‌خطی
+  const sub = [d.mac, d.vendor].filter(Boolean).map(esc).join(' · ') || '—';
+  return `
+  <tr data-ip="${esc(d.ip)}" data-group="${esc(ipPrefix(d.ip))}" class="${cls}">
+    <td>${stateBadge(d.status)}</td>
+    <td>
+      <div class="num font-semibold text-white text-[.8rem]">${esc(d.ip)}</div>
+      <div class="text-[.65rem] text-muted num" title="${esc(d.hostname || '')}">${esc(d.hostname || sub)}</div>
+    </td>
+    <td class="num text-slate-400 text-[.75rem]">${esc(d.hostname ? sub.split(' · ')[0] : (d.vendor || '—'))}</td>
+    <td class="num">${latStr(d.latency_ms)}</td>
+    <td class="text-[.68rem] text-muted mono">${esc(d.method || '—')}</td>
+    <td class="text-[.68rem] text-muted num">${faTime(d.last_seen)}</td>
+    <td>
+      <div class="flex gap-1 justify-end">
+        ${d.has_target
+          ? '<a href="/targets" class="btn btn-ghost btn-sm" title="در مانیتورینگ">✓</a>'
+          : `<button class="btn btn-primary btn-sm" onclick="addToMonitor('${esc(d.ip)}')" title="افزودن به مانیتورینگ">＋</button>`}
+        <a href="/ports?address=${encodeURIComponent(d.ip)}" class="btn btn-ghost btn-sm" title="اسکن پورت">🔓</a>
+        ${d.mac ? `<button class="btn btn-ghost btn-sm" onclick="sendWol('${esc(d.ip)}')" title="Wake-on-LAN">⏳</button>` : ''}
+        <button class="btn btn-ghost btn-sm" onclick="showPresence('${esc(d.ip)}')" title="تایم‌لاین حضور">📡</button>
+        <button class="btn btn-ghost btn-sm" onclick="showInfo('${esc(d.ip)}')" title="شناسایی عمیق">🧪</button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function renderDevices(devices) {
+  allDevices = devices;
+  const status = document.getElementById('f-status').value;
+  const list = devices.filter(d => !status || d.status === status);
+
+  document.getElementById('devices-count').textContent = status
+    ? `${faNum(list.length)} از ${faNum(devices.length)} دستگاه`
+    : `${faNum(devices.length)} دستگاه`;
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-8">${
+      devices.length ? 'دستگاهی با این وضعیت نیست.' : 'دستگاهی یافت نشد — اسکن انجام دهید.'}</td></tr>`;
+    return;
+  }
+
+  // گروه‌بندی بر اساس رنج /24
+  const groups = new Map();
+  for (const d of list) {
+    const g = ipPrefix(d.ip);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(d);
+  }
+  const keys = [...groups.keys()].sort((a, b) => {
+    if (a === 'دیگر') return 1;
+    if (b === 'دیگر') return -1;
+    return ipVal(a.replace('.x', '.0')) - ipVal(b.replace('.x', '.0'));
+  });
+
+  tbody.innerHTML = keys.map(g => {
+    const devs = groups.get(g).sort((a, b) => ipVal(a.ip) - ipVal(b.ip));
+    const online = devs.filter(d => d.status === 'up').length;
+    const open = localStorage.getItem('nx_group_' + g) !== '0';
+    return `
+    <tr class="group-row cursor-pointer select-none hover:bg-white/5" data-toggle="${esc(g)}">
+      <td colspan="7" class="py-1.5 text-[.75rem] font-bold text-slate-200">
+        <span class="text-accent inline-block w-5 text-center">${open ? '▾' : '▸'}</span>
+        <span class="mono">${esc(g)}</span>
+        <span class="text-xs text-muted font-normal">— ${faNum(devs.length)} دستگاه (${faNum(online)} متصل)</span>
+      </td>
+    </tr>
+    ` + devs.map(d => deviceRow(d, `group-member ${open ? '' : 'hidden'}`));
+  }).join('');
+}
+
+// باز/بسته کردن گروه با کلیک روی هدر
+tbody.addEventListener('click', (e) => {
+  const row = e.target.closest('.group-row');
+  if (!row) return;
+  const g = row.dataset.toggle;
+  const open = localStorage.getItem('nx_group_' + g) !== '0';
+  localStorage.setItem('nx_group_' + g, open ? '0' : '1');
+  const nowOpen = !open;
+  row.querySelector('span').textContent = nowOpen ? '▾' : '▸';
+  tbody.querySelectorAll(`tr[data-group="${CSS.escape(g)}"]`).forEach(tr => tr.classList.toggle('hidden', !nowOpen));
+});
+
+document.getElementById('f-status').addEventListener('change', () => renderDevices(allDevices));
+
+async function loadDevices() {
+  const { devices, scan } = await api('/api/devices');
+  renderDevices(devices);
+  if (scan.running) {
+    document.getElementById('progress-box').classList.remove('hidden');
+    setProgress(scan.done, scan.total, scan.found);
+    document.getElementById('btn-scan').disabled = true;
+    document.getElementById('cidr').value = scan.cidr;
+    startScanPoll();
+  } else {
+    document.getElementById('progress-box').classList.add('hidden');
+    document.getElementById('btn-scan').disabled = false;
+  }
+}
+
+async function addToMonitor(ip) {
+  try {
+    await api('/api/targets', { method: 'POST', body: JSON.stringify({ kind: 'host', address: ip }) });
+    toast(`${ip} به مانیتورینگ اضافه شد`, 'ok');
+    loadDevices();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+// ---------- Wake-on-LAN ----------
+async function sendWol(ip) {
+  try {
+    const r = await api(`/api/devices/${encodeURIComponent(ip)}/wol`, { method: 'POST' });
+    toast(`Magic Packet ارسال شد (${r.mac}) — چند ثانیه صبر کنید`, 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+// ---------- تایم‌لاین حضور ----------
+async function showPresence(ip) {
+  const box = document.getElementById('presence-modal');
+  box.classList.remove('hidden');
+  document.getElementById('presence-title').textContent = `حضور ${ip}`;
+  document.getElementById('presence-body').innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const { device, summary, events, days } = await api(`/api/devices/${encodeURIComponent(ip)}/presence?days=30`);
+    const rows = events.length ? events.map(e => `
+      <div class="flex items-center gap-3 text-sm py-1.5 border-b border-line last:border-0">
+        <span>${e.kind === 'up' ? '📡 وصل شد' : '🔌 خارج شد'}</span>
+        <span class="${e.kind === 'up' ? 'text-ok' : 'text-bad'}">${e.kind === 'up' ? 'ورود' : 'خروج'}</span>
+        <span class="num text-slate-300 ms-auto">${faDate(e.ts)}</span>
+      </div>`).join('')
+      : '<div class="text-muted text-sm py-6 text-center">در ۳۰ روز گذشته گذر حضوری ثبت نشده — از اسکن بعدی ثبت می‌شود.</div>';
+    document.getElementById('presence-body').innerHTML = `
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <div class="card p-3 text-center"><div class="text-xs text-muted mb-1">وضعیت فعلی</div>
+          <div class="font-bold ${summary.online_now ? 'text-ok' : 'text-bad'}">${summary.online_now ? 'آنلاین' : 'خارج از شبکه'}</div></div>
+        <div class="card p-3 text-center"><div class="text-xs text-muted mb-1">اولین حضور</div>
+          <div class="text-sm num">${faDate(device.first_seen)}</div></div>
+        <div class="card p-3 text-center"><div class="text-xs text-muted mb-1">ورودها (۳۰ روز)</div>
+          <div class="font-bold text-ok">${faNum(summary.ups)}</div></div>
+        <div class="card p-3 text-center"><div class="text-xs text-muted mb-1">خروج‌ها (۳۰ روز)</div>
+          <div class="font-bold text-bad">${faNum(summary.offs)}</div></div>
+      </div>
+      <div class="max-h-72 overflow-y-auto">${rows}</div>`;
+  } catch (e) {
+    document.getElementById('presence-body').innerHTML = `<div class="text-bad text-sm">${esc(e.message)}</div>`;
+  }
+}
+
+function closePresence() { document.getElementById('presence-modal').classList.add('hidden'); }
+
+// ---------- شناسایی عمیق (OS/SNMP/SMB/سرویس‌ها) ----------
+async function showInfo(ip) {
+  const box = document.getElementById('info-modal');
+  box.classList.remove('hidden');
+  document.getElementById('info-title').textContent = `شناسایی ${ip}`;
+  document.getElementById('info-body').innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const r = await api(`/api/devices/${encodeURIComponent(ip)}/identify`, { method: 'POST' });
+    renderInfo(ip, r.result);
+  } catch (e) {
+    document.getElementById('info-body').innerHTML = `<div class="text-bad text-sm">${esc(e.message)}</div>`;
+  }
+}
+
+function renderInfo(ip, r) {
+  const sn = r.snmp || {};
+  const smb = r.smb || {};
+  const osConf = { 'بالا (SNMP)': 'text-ok', 'متوسط (SMB)': 'text-warn' };
+  const rows = [];
+  const add = (k, v, color) => { if (v !== null && v !== undefined && v !== '') rows.push(
+    `<div class="flex gap-3 py-1.5 border-b border-line last:border-0 text-sm">
+       <span class="text-muted w-40 shrink-0">${k}</span>
+       <span class="${color || 'text-slate-200'} break-all" dir="${/[\u0600-\u06FF]/.test(String(v)) ? 'rtl' : 'ltr'}">${esc(v)}</span>
+     </div>`); };
+
+  add('سیستم‌عامل (حدس)', r.os_guess, osConf[r.os_confidence] || '');
+  add('منبع تشخیص', r.os_confidence);
+  add('SNMP — نام سیستم', sn.sys_name);
+  add('SNMP — سازنده', sn.vendor, 'text-accent');
+  add('SNMP — توضیحات', sn.sys_descr, 'text-xs text-slate-400');
+  add('SNMP — Uptime', sn.uptime_sec != null ? faDuration(sn.uptime_sec) : null);
+  add('نام NetBIOS (ویندوز)', r.nbns_name, 'text-accent');
+  if (smb.smb1 || smb.smb2) {
+    const smbText = (smb.smb1 ? 'SMBv1 فعال ' : '') + (smb.smb2 ? 'SMBv2+ ' : '') +
+      (smb.native_os ? `(${smb.native_os})` : '');
+    add('وضعیت SMB', smbText.trim(), smb.smb1 ? 'text-bad' : 'text-ok');
+    if (smb.smb1) rows.push('<div class="text-xs text-bad mt-1">⚠️ SMBv1 فعال است — آسیب‌پذیر به WannaCry/NotPetya؛ غیرفعالش کنید.</div>');
+  } else if (r.smb) {
+    add('وضعیت SMB', 'پورت 445 باز ولی پاسخ مشخص نبود');
+  }
+  (r.services || []).forEach(s => {
+    add(`سرویس ${s.service} (پورت ${faNum(s.port)})`, s.banner, 'text-xs mono text-slate-300');
+  });
+  rows.push(`<div class="text-xs text-muted mt-3">محدودیت: فهرست کامل نرم‌افزارها و ورژن‌های نصب‌شده بدون credential (WMI/ایجنت) قابل استخراج نیست — این نمای بدون ورود به سیستم ساخته می‌شود.</div>`);
+
+  document.getElementById('info-body').innerHTML =
+    rows.length > 1 ? `<div>${rows.join('')}</div>` : '<div class="text-muted text-sm py-6 text-center">چیزی شناسایی نشد — دستگاه احتمالاً خاموش یا فایروالش همه پروب‌ها را بلاک کرده.</div>';
+}
+
+function closeInfo() { document.getElementById('info-modal').classList.add('hidden'); }
+
+// ---------- پیشرفت اسکن ----------
+function setProgress(done, total, found) {
+  document.getElementById('progress-box').classList.remove('hidden');
+  document.getElementById('progress-bar').style.width = total ? `${(done / total * 100).toFixed(1)}%` : '0%';
+  document.getElementById('progress-count').textContent = `${faNum(done)} / ${faNum(total)} — ${faNum(found)} یافت‌شده`;
+  document.getElementById('progress-label').textContent = 'در حال اسکن شبکه…';
+}
+
+// ---------- Polling fallback (اگر WebSocket کار نکرد) ----------
+let scanPoll = null;
+function startScanPoll() {
+  if (scanPoll) return;
+  scanPoll = setInterval(async () => {
+    try {
+      const { devices, scan } = await api('/api/devices');
+      renderDevices(devices);
+      if (scan.running) {
+        setProgress(scan.done, scan.total, scan.found);
+      } else {
+        clearInterval(scanPoll);
+        scanPoll = null;
+        document.getElementById('progress-label').textContent = 'اسکن کامل شد';
+        document.getElementById('btn-scan').disabled = false;
+        toast('اسکن تمام شد', 'ok');
+      }
+    } catch (e) { /* سرور موقتاً در دسترس نیست — دوره بعد */ }
+  }, 3000);
+}
+
+onWS('scan_progress', (m) => setProgress(m.done, m.total, m.found));
+onWS('scan_result', (m) => {
+  // به‌روزرسانی کش و رندر مجدد (با حفظ فیلتر وضعیت و گروه‌بندی)
+  const idx = allDevices.findIndex(d => d.ip === m.device.ip);
+  if (idx >= 0) allDevices[idx] = m.device;
+  else allDevices.unshift(m.device);
+  renderDevices(allDevices);
+});
+onWS('scan_done', (m) => {
+  document.getElementById('progress-label').textContent = 'اسکن کامل شد';
+  document.getElementById('btn-scan').disabled = false;
+  if (scanPoll) { clearInterval(scanPoll); scanPoll = null; }
+  toast(`اسکن تمام شد — ${faNum(m.found)} دستگاه یافت شد`, 'ok');
+  loadDevices();
+});
+onWS('scan_error', (m) => { toast(m.error, 'bad'); document.getElementById('btn-scan').disabled = false; });
+
+// ---------- شروع اسکن ----------
+document.getElementById('btn-scan').addEventListener('click', async () => {
+  const cidr = document.getElementById('cidr').value.trim();
+  if (!cidr) return toast('رنج شبکه را وارد کنید', 'info');
+  document.getElementById('btn-scan').disabled = true;
+  setProgress(0, 0, 0);
+  try {
+    const r = await api('/api/scan', { method: 'POST', body: JSON.stringify({ cidr }) });
+    setProgress(0, r.total, 0);
+    startScanPoll();  // fallback در صورت قطع WebSocket
+  } catch (e) {
+    toast(e.message, 'bad');
+    document.getElementById('btn-scan').disabled = false;
+    document.getElementById('progress-box').classList.add('hidden');
+  }
+});
+
+// ---------- رنج‌های پیشنهادی از IPهای لوکال ----------
+async function loadQuickRanges() {
+  const base = '/discovery';
+  const el = document.getElementById('quick-ranges');
+  // از سمت سرور: local_ips در کانتکست
+  const ips = {{ local_ips | map(attribute='ip') | list | tojson }};
+  el.innerHTML = ips.map(ip => {
+    const parts = ip.split('.');
+    const cidr = `${parts[0]}.${parts[1]}.${parts[2]}.0/24`;
+    return `<button class="px-2.5 py-1 rounded-lg bg-white/5 border border-line hover:bg-white/10 transition-colors mono" onclick="document.getElementById('cidr').value='${cidr}'">${cidr}</button>`;
+  }).join('');
+}
+loadQuickRanges();
+loadDevices();
+</script>
+
+<!-- مودال حضور دستگاه -->
+<div id="presence-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="card p-5 w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-white" id="presence-title">حضور دستگاه</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closePresence()">✕</button>
+    </div>
+    <div id="presence-body"></div>
+  </div>
+</div>
+
+<!-- مودال شناسایی عمیق دستگاه -->
+<div id="info-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="card p-5 w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-white" id="info-title">شناسایی دستگاه</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeInfo()">✕</button>
+    </div>
+    <div id="info-body"></div>
+  </div>
+</div>
+{% endblock %}
