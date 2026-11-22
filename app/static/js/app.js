@@ -265,3 +265,29 @@ Chart.register(crosshairPlugin);
 
 // تعامل یکسان: tooltip روی نزدیک‌ترین نقطه در محور X (حتی بین نقاط)
 const HOVER_INTERACTION = { mode: 'nearest', axis: 'x', intersect: false };
+
+// نوار قرمز قطعی: بازه‌های ok_rate<50 به‌صورت مستطیل سراسری ارتفاع نمودار
+// تنظیم: plugins.outageSpans = { ranges: [[tsStart, tsEnd], ...] } (ثانیه)
+const outageSpansPlugin = {
+  id: 'outageSpans',
+  beforeDatasetsDraw(chart) {
+    const ranges = chart.options.plugins.outageSpans?.ranges || [];
+    if (!ranges.length) return;
+    const x = chart.scales.x;
+    const { top, bottom } = chart.chartArea;
+    const ctx = chart.ctx;
+    ctx.save();
+    for (const [s, e] of ranges) {
+      const x1 = x.getPixelForValue(s * 1000) - 3;
+      const x2 = x.getPixelForValue(e * 1000) + 3;
+      ctx.fillStyle = 'rgba(251,113,133,.16)';
+      ctx.fillRect(x1, top, Math.max(3, x2 - x1), bottom - top);
+      // لبه‌های باریک قرمز پررنگ برای دید بهتر
+      ctx.fillStyle = 'rgba(251,113,133,.5)';
+      ctx.fillRect(x1, top, 1.5, bottom - top);
+      ctx.fillRect(x2 - 1.5, top, 1.5, bottom - top);
+    }
+    ctx.restore();
+  },
+};
+Chart.register(outageSpansPlugin);

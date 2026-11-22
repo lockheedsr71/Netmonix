@@ -57,6 +57,11 @@
     </div>
   </div>
   <div class="h-72"><canvas id="latChart"></canvas></div>
+  <div class="flex flex-wrap gap-3 text-[.65rem] text-muted mt-2">
+    <span><span class="inline-block w-3 h-2 align-middle" style="background:rgba(34,211,238,.25)"></span> ناحیه آبی = سطح زیر خط تاخیر (فقط نمایشی)</span>
+    <span><span class="inline-block w-3 h-2 align-middle" style="background:rgba(251,113,133,.45)"></span> نوار قرمز = بازه قطعی</span>
+    <span><span class="text-bad">●</span> نقطه قرمز = چک ناموفق</span>
+  </div>
 </div>
 
 <!-- تایم‌لاین -->
@@ -199,6 +204,19 @@ async function loadChart() {
   const { points } = await api(`/api/targets/${TID}/metrics?minutes=${curMinutes}`);
   const okData = points.filter(p => p.latency != null).map(p => ({ x: p.ts * 1000, y: p.latency }));
   const failData = points.filter(p => p.ok_rate < 50).map(p => ({ x: p.ts * 1000, y: 0 }));
+  // بازه‌های قطعی: نقاط متوالی با ok_rate<50 → نوار قرمز عمودی
+  const outageRanges = [];
+  let rStart = null, rPrev = null;
+  for (const p of points) {
+    if (p.ok_rate < 50) {
+      if (rStart === null) rStart = p.ts;
+      rPrev = p.ts;
+    } else if (rStart !== null) {
+      outageRanges.push([rStart, rPrev]);
+      rStart = null; rPrev = null;
+    }
+  }
+  if (rStart !== null) outageRanges.push([rStart, rPrev ?? (Date.now() / 1000)]);
   // در بازه‌های کوتاه نقاط را نمایش می‌دهیم
   const showPoints = curMinutes <= 30;
 
@@ -234,6 +252,7 @@ async function loadChart() {
         y: { beginAtZero: true, title: { display: true, text: 'ms' } },
       },
       plugins: {
+        outageSpans: { ranges: outageRanges },
         tooltip: {
           callbacks: {
             title: (items) => {
