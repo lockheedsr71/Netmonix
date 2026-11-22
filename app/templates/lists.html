@@ -181,6 +181,8 @@ onWS('event', (m) => {
   if ((k.startsWith('port_')) && curList) loadItems();
 });
 setInterval(() => { if (curList) loadItems(); }, 15000);  // fallback
+document.addEventListener('nx:target_updated', () => { if (curList) loadItems(); });
+document.addEventListener('nx:target_deleted', () => { if (curList) loadItems(); });
 
 loadLists();
 </script>

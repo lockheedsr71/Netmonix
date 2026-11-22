@@ -204,6 +204,10 @@ onWS('scan_error', () => { updateNetScanIndicator(null); refreshGlobalScanStatus
 onWS('port_result', (m) => updatePortScanIndicator({ address: m.address, done: m.done, total: m.total }));
 onWS('port_scan_done', () => { updatePortScanIndicator(null); refreshGlobalScanStatus(); });
 onWS('port_scan_error', () => { updatePortScanIndicator(null); refreshGlobalScanStatus(); });
+
+// تغییرات تارگت (ویرایش/حذف/افزودن) — همه صفحات باز به‌روز شوند
+onWS('target_updated', (m) => document.dispatchEvent(new CustomEvent('nx:target_updated', { detail: m.target })));
+onWS('target_deleted', (m) => document.dispatchEvent(new CustomEvent('nx:target_deleted', { detail: m })));
 onWS('target_state', (m) => {
   if (m.transitioned === 'down') browserAlert('🔴 قطع اتصال', `${m.name} (${m.address})`, true);
   else if (m.transitioned === 'up') browserAlert('🟢 بازگشت اتصال', `${m.name} — متصل شد`, false);

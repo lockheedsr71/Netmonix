@@ -246,6 +246,20 @@ async function setGroup(id, group) {
 }
 
 // ---------- WS ----------
+document.addEventListener('nx:target_updated', (e) => {
+  const t = e.detail;
+  const idx = allTargets.findIndex(x => x.id === t.id);
+  if (idx >= 0) allTargets[idx] = { ...allTargets[idx], ...t };
+  else allTargets.push(t);
+  renderTargets(allTargets);
+  // گروه‌های شناخته‌شده هم اگر تازه است اضافه شود
+  if (t.group && !knownGroups.has(t.group)) { knownGroups.add(t.group); loadTargets(); }
+});
+document.addEventListener('nx:target_deleted', (e) => {
+  const idx = allTargets.findIndex(x => x.id === e.detail.target_id);
+  if (idx >= 0) { allTargets.splice(idx, 1); renderTargets(allTargets); }
+});
+
 onWS('target_state', (m) => {
   const t = allTargets.find(x => x.id === m.target_id);
   if (t) {

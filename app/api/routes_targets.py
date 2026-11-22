@@ -11,6 +11,7 @@ from ..config import settings
 from ..database import SessionLocal
 from ..models import Event, Metric, Target
 from ..monitor.scheduler import scheduler
+from .ws import hub
 from ..schemas import TargetCreate, TargetPatch
 from ..services.stats import (
     PERIODS,
@@ -73,6 +74,7 @@ async def create_target(body: TargetCreate):
         await s.refresh(t)
         tid, interval = t.id, t.interval_sec
     scheduler.add(tid, interval)
+    await hub.broadcast({"type": "target_updated", "target": _serialize(t)})
     return {"target": {"id": tid}}
 
 
@@ -108,6 +110,7 @@ async def patch_target(target_id: int, body: TargetPatch):
                 t.last_latency = None
         await s.commit()
         enabled, interval = t.enabled, t.interval_sec
+        serialized = _serialize(t)
     if enabled:
         scheduler.restart_target(target_id, interval)
         if address_changed:
@@ -115,6 +118,7 @@ async def patch_target(target_id: int, body: TargetPatch):
             asyncio.create_task(scheduler._check_once(target_id))
     else:
         scheduler.remove(target_id)
+    await hub.broadcast({"type": "target_updated", "target": serialized})
     return {"updated": True}
 
 
@@ -133,6 +137,7 @@ async def delete_target(target_id: int):
         t = await s.get(Target, target_id)
         await s.delete(t)
         await s.commit()
+    await hub.broadcast({"type": "target_deleted", "target_id": target_id})
     return {"deleted": True}
 
 

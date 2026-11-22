@@ -186,7 +186,12 @@ async function loadTarget() {
   const { target: t } = await api(`/api/targets/${TID}`);
   document.getElementById('t-name').textContent = t.name || t.address;
   document.getElementById('btn-ports').href = `/ports?address=${encodeURIComponent(t.address)}`;
-  document.getElementById('t-state').outerHTML = stateBadge(t.state, !t.enabled);
+  // نشان وضعیت با حفظ id — وگرنه loadTarget دوم null می‌گیرد و crash می‌کند
+  const stEl = document.getElementById('t-state');
+  const wrap = document.createElement('div');
+  wrap.innerHTML = stateBadge(t.state, !t.enabled);
+  const newBadge = wrap.firstElementChild;
+  if (newBadge) { newBadge.id = 't-state'; stEl.replaceWith(newBadge); }
   document.getElementById('t-meta').innerHTML = `
     <span>آدرس: <span class="num text-slate-300">${esc(t.address)}</span></span>
     <span>نوع: ${t.kind === 'host' ? 'سیستم LAN' : t.kind === 'domain' ? 'دامنه' : 'IP اینترنتی'}</span>
@@ -570,6 +575,13 @@ document.getElementById('btn-del').addEventListener('click' , async () => {
   if (!confirm('حذف این تارگت و کل تاریخچه آن؟')) return;
   await api(`/api/targets/${TID}`, { method: 'DELETE' });
   location.href = '/targets';
+});
+
+document.addEventListener('nx:target_updated', (e) => {
+  if (e.detail.id === TID) loadTarget();  // نام/آدرس ویرایش‌شده بلافاصله اعمال شود
+});
+document.addEventListener('nx:target_deleted', (e) => {
+  if (e.detail.target_id === TID) location.href = '/targets';
 });
 
 onWS('target_state', (m) => { if (m.target_id === TID) { loadTarget(); loadEvents(); } });
