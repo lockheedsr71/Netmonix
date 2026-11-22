@@ -50,6 +50,7 @@ class TargetPatch(BaseModel):
     interval_sec: int | None = Field(None, ge=5, le=3600)
     name: str | None = Field(None, max_length=120)
     group: str | None = Field(None, max_length=120)
+    address: str | None = Field(None, min_length=3, max_length=255)
 
 
 class PortScanRequest(BaseModel):

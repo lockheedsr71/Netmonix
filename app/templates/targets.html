@@ -62,6 +62,7 @@
             <th>نام</th>
             <th>آدرس</th>
             <th>نوع</th>
+            <th>گروه</th>
             <th>آخرین تاخیر</th>
             <th>IP حل‌شده</th>
             <th>آخرین بررسی</th>
@@ -77,6 +78,42 @@
   </div>
 </div>
 
+
+<!-- مودال ویرایش تارگت -->
+<div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="card p-5 w-full max-w-md">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-white">ویرایش تارگت</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeEdit()">✕</button>
+    </div>
+    <div class="space-y-3 text-sm">
+      <input type="hidden" id="edit-id">
+      <div class="flex justify-between text-xs text-muted">
+        <span>نوع: <span id="edit-kind-label" class="text-slate-300"></span></span>
+        <span>وضعیت مانیتورینگ بلافاصله اعمال می‌شود</span>
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">نام</label>
+        <input id="edit-name" class="inp">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">آدرس (دامنه / IP)</label>
+        <input id="edit-address" class="inp mono" dir="ltr">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">گروه</label>
+        <input id="edit-group" class="inp" list="group-list">
+      </div>
+      <div>
+        <label class="text-xs text-muted block mb-1">فاصله بررسی (ثانیه)</label>
+        <input id="edit-interval" type="number" min="5" max="3600" class="inp mono">
+      </div>
+      <button id="btn-edit-save" class="btn btn-primary w-full">ذخیره تغییرات</button>
+    </div>
+  </div>
+</div>
+
+
 <script>
 const KIND_LABEL = { host: 'LAN', internet_ip: 'اینترنت', domain: 'دامنه' };
 let allTargets = [];
@@ -88,11 +125,6 @@ function groupColor(g) {
   for (const ch of g) h = (h * 31 + ch.charCodeAt(0)) & 0x7fffffff;
   return GROUP_COLORS[h % GROUP_COLORS.length];
 }
-function groupBadge(g) {
-  if (!g) return '';
-  return `<span class="px-2 py-0.5 rounded-md ${groupColor(g)} text-xs">${esc(g)}</span>`;
-}
-
 function groupBadge(t) {
   if (!t.group) return `<button class="text-xs text-muted hover:text-accent" onclick="promptGroup(${t.id}, '')">+ گروه</button>`;
   return `<button onclick="promptGroup(${t.id}, '${esc(t.group)}')" title="تغییر گروه"><span class="px-2 py-0.5 rounded-md ${groupColor(t.group)} text-xs">${esc(t.group)}</span></button>`;
@@ -113,13 +145,14 @@ function targetRow(t) {
     <td class="num">${esc(t.address)}</td>
     <td><span class="px-2 py-0.5 rounded-md bg-white/5 border border-line text-xs">${KIND_LABEL[t.kind] || t.kind}</span></td>
     <td>${groupBadge(t)}</td>
-    <td class="num">${latStr(t.last_latency)}</td>
+    <td class="num td-lat">${latStr(t.last_latency)}</td>
     <td class="num text-slate-400">${t.kind === 'domain' ? esc(t.last_ip || '—') : '—'}</td>
     <td class="text-xs text-muted">${t.last_check ? faTime(t.last_check, true) : '—'}</td>
     <td class="text-xs text-muted mono">${faNum(t.interval_sec)}s</td>
     <td>
       <div class="flex gap-1.5 justify-end">
-        <button class="btn btn-ghost btn-sm" onclick="checkNow(${t.id})">چک فوری</button>
+        <button class="btn btn-ghost btn-sm" onclick="editTarget(${t.id})" title="ویرایش">✏️</button>
+        <button class="btn btn-ghost btn-sm" onclick="checkNow(${t.id})" title="چک فوری">↻</button>
         <button class="btn btn-ghost btn-sm" onclick="togglePause(${t.id}, ${t.enabled})">${t.enabled ? 'مکث' : 'ادامه'}</button>
         <button class="btn btn-danger btn-sm" onclick="delTarget(${t.id}, '${esc(t.name || t.address)}')">حذف</button>
       </div>
@@ -214,14 +247,52 @@ async function setGroup(id, group) {
 
 // ---------- WS ----------
 onWS('target_state', (m) => {
-  updateRow({ ...m, interval_sec: null, last_check: m.ts });
-  loadTargets();  // ساده و مطمئن
+  const t = allTargets.find(x => x.id === m.target_id);
+  if (t) {
+    Object.assign(t, { state: m.state, last_latency: m.latency_ms ?? t.last_latency, last_check: m.ts });
+    updateRow(t);
+  }
+  loadTargets();
 });
 onWS('metric', (m) => {
-  const row = document.querySelector(`tr[data-id="${m.target_id}"] .num`);
-  if (row) row.textContent = latStr(m.latency_ms);
+  const cell = document.querySelector(`tr[data-id="${m.target_id}"] td.td-lat`);
+  if (cell) cell.textContent = latStr(m.latency_ms);
 });
+
+// ---------- ویرایش تارگت ----------
+async function editTarget(id) {
+  const t = allTargets.find(x => x.id === id);
+  if (!t) return;
+  document.getElementById('edit-id').value = t.id;
+  document.getElementById('edit-name').value = t.name || '';
+  document.getElementById('edit-address').value = t.address;
+  document.getElementById('edit-group').value = t.group || '';
+  document.getElementById('edit-interval').value = t.interval_sec;
+  document.getElementById('edit-kind-label').textContent = KIND_LABEL[t.kind] || t.kind;
+  document.getElementById('edit-modal').classList.remove('hidden');
+}
+
+async function saveEdit() {
+  const id = document.getElementById('edit-id').value;
+  const body = {
+    name: document.getElementById('edit-name').value.trim(),
+    address: document.getElementById('edit-address').value.trim(),
+    group: document.getElementById('edit-group').value.trim(),
+    interval_sec: parseInt(document.getElementById('edit-interval').value) || 15,
+  };
+  if (!body.address) return toast('آدرس نمی‌تواند خالی باشد', 'info');
+  try {
+    await api(`/api/targets/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    toast('تارگت ویرایش شد', 'ok');
+    closeEdit();
+    loadTargets();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+function closeEdit() { document.getElementById('edit-modal').classList.add('hidden'); }
+document.getElementById('btn-edit-save').addEventListener('click', saveEdit);
 
 loadTargets();
 </script>
+
 {% endblock %}

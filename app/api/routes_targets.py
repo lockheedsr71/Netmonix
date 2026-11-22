@@ -88,12 +88,27 @@ async def patch_target(target_id: int, body: TargetPatch):
             t.name = body.name
         if body.group is not None:
             t.group_name = body.group.strip()
+        address_changed = False
+        if body.address is not None:
+            new_addr = body.address.strip()
+            if new_addr and new_addr != t.address:
+                dup = (
+                    await s.execute(
+                        select(Target).where(Target.address == new_addr, Target.kind == t.kind)
+                    )
+                ).scalar_one_or_none()
+                if dup:
+                    raise HTTPException(409, "این آدرس قبلاً به‌عنوان تارگت ثبت شده است")
+                t.address = new_addr
+                address_changed = True
         await s.commit()
         enabled, interval = t.enabled, t.interval_sec
     if enabled:
         scheduler.restart_target(target_id, interval)
     else:
         scheduler.remove(target_id)
+        if address_changed and enabled:
+            scheduler.restart_target(target_id, interval)
     return {"updated": True}
 
 
