@@ -274,6 +274,7 @@ async function editTarget(id) {
 
 async function saveEdit() {
   const id = document.getElementById('edit-id').value;
+  const prev = allTargets.find(x => x.id === parseInt(id));
   const body = {
     name: document.getElementById('edit-name').value.trim(),
     address: document.getElementById('edit-address').value.trim(),
@@ -281,11 +282,15 @@ async function saveEdit() {
     interval_sec: parseInt(document.getElementById('edit-interval').value) || 15,
   };
   if (!body.address) return toast('آدرس نمی‌تواند خالی باشد', 'info');
+  const addressChanged = prev && prev.address !== body.address;
   try {
     await api(`/api/targets/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
-    toast('تارگت ویرایش شد', 'ok');
+    toast(addressChanged
+      ? 'مقصد جدید ذخیره و بلافاصله بررسی شد — نتایج زنده می‌آیند'
+      : 'تارگت ویرایش شد', 'ok');
     closeEdit();
     loadTargets();
+    if (addressChanged) setTimeout(loadTargets, 2500);  // بعد از چک فوری مقصد جدید
   } catch (e) { toast(e.message, 'bad'); }
 }
 

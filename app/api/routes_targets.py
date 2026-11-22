@@ -1,6 +1,7 @@
 """APIهای تارگت‌های مانیتورشده: CRUD، متریک، تایم‌لاین، رویداد."""
 from __future__ import annotations
 
+import asyncio
 import time
 
 from fastapi import APIRouter, HTTPException
@@ -101,14 +102,19 @@ async def patch_target(target_id: int, body: TargetPatch):
                     raise HTTPException(409, "این آدرس قبلاً به‌عنوان تارگت ثبت شده است")
                 t.address = new_addr
                 address_changed = True
+                # last_ip دامنه قدیمی نباید با دامنه/IP جدید مقایسه شود (رویداد DNS کاذب)
+                t.last_ip = None
+                t.last_check = None
+                t.last_latency = None
         await s.commit()
         enabled, interval = t.enabled, t.interval_sec
     if enabled:
         scheduler.restart_target(target_id, interval)
+        if address_changed:
+            # مقصد جدید بلافاصله چک می‌شود — نه بعد از اولین فاصله بررسی
+            asyncio.create_task(scheduler._check_once(target_id))
     else:
         scheduler.remove(target_id)
-        if address_changed and enabled:
-            scheduler.restart_target(target_id, interval)
     return {"updated": True}
 
 
