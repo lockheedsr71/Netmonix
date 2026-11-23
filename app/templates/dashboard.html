@@ -246,7 +246,16 @@ onWS('target_state', (m) => {
   }
   loadStats();
 });
-onWS('metric', () => { loadStats(); /* نمودار هر ۳۰ ثانیه */ });
+// نمودار زنده: هر متریک → رفرش با throttle ۱۰ ثانیه (اسلاید زمان)
+let _dashChartLast = 0;
+onWS('metric', () => {
+  loadStats();
+  const nowMs = Date.now();
+  if (nowMs - _dashChartLast >= 10000) {
+    _dashChartLast = nowMs;
+    loadLatencyChart();
+  }
+});
 onWS('event', (m) => { prependEvent(m.event); });
 onWS('port_result', () => {});
 setInterval(loadLatencyChart, 30000);

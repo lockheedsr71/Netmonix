@@ -585,7 +585,17 @@ document.addEventListener('nx:target_deleted', (e) => {
 });
 
 onWS('target_state', (m) => { if (m.target_id === TID) { loadTarget(); loadEvents(); } });
-onWS('metric', (m) => { if (m.target_id === TID) document.getElementById('lat-now').textContent = latStr(m.latency_ms); });
+// نمودار زنده: با هر متریک جدید، نمودار و تایم‌لاین اسلاید می‌شوند (throttle ۵ ثانیه)
+let _lastChartRefresh = 0;
+onWS('metric', (m) => {
+  if (m.target_id !== TID) return;
+  document.getElementById('lat-now').textContent = latStr(m.latency_ms);
+  const nowMs = Date.now();
+  if (nowMs - _lastChartRefresh < 5000) return;  // بیش از حد مکرر نباشد
+  _lastChartRefresh = nowMs;
+  loadChart();
+  loadTimeline();
+});
 onWS('event', (m) => { if (m.event.target_id === TID) loadEvents(); });
 
 loadTarget(); loadChart(); loadTimeline(); loadEvents(); loadHistory(); loadQuality(); loadComparison();
