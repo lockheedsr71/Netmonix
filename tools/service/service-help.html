@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetMoniX — راهنمای سرویس ویندوزی</title>
+<style>
+  :root {
+    --bg: #070b14; --card: #131c31; --line: rgba(148,163,184,.14);
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #22d3ee; --ok: #34d399;
+    --warn: #fbbf24; --bad: #fb7185; --indigo: #818cf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; font-size: 15px;
+    line-height: 1.9; padding: 2rem 1rem;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .card {
+    background: linear-gradient(180deg, rgba(19,28,49,.9), rgba(15,23,41,.9));
+    border: 1px solid var(--line); border-radius: 1rem;
+    padding: 1.4rem 1.6rem; margin-bottom: 1.2rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  h1 { font-size: 1.5rem; color: #fff; display: flex; align-items: center; gap: .6rem; }
+  h1 .badge { font-size: .72rem; background: rgba(34,211,238,.12); color: var(--accent);
+    padding: .15rem .7rem; border-radius: 999px; font-weight: 600; }
+  h2 { font-size: 1.05rem; color: #fff; margin: 0 0 .8rem; display: flex; align-items: center; gap: .5rem; }
+  h2 .num {
+    width: 1.7rem; height: 1.7rem; border-radius: .55rem; flex-shrink: 0;
+    background: rgba(34,211,238,.12); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .85rem; font-weight: 700;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { text-align: right; padding: .45rem .7rem; border-bottom: 1px solid rgba(148,163,184,.08); }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { white-space: nowrap; }
+  code, .path {
+    font-family: Consolas, monospace; direction: ltr; unicode-bidi: embed;
+    background: rgba(11,18,32,.9); border: 1px solid var(--line);
+    border-radius: .4rem; padding: .1rem .45rem; font-size: .82rem; color: var(--accent);
+  }
+  pre {
+    background: rgba(11,18,32,.9); border: 1px solid var(--line); border-radius: .6rem;
+    padding: .8rem 1rem; direction: ltr; text-align: left;
+    font-family: Consolas, monospace; font-size: .82rem; color: var(--accent);
+    overflow-x: auto; white-space: pre; margin: .6rem 0;
+  }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .note {
+    border-right: 3px solid var(--warn); background: rgba(251,191,36,.07);
+    border-radius: .5rem; padding: .7rem 1rem; margin: .8rem 0; font-size: .85rem;
+  }
+  .note.ok { border-color: var(--ok); background: rgba(52,211,153,.07); }
+  .note.info { border-color: var(--accent); background: rgba(34,211,238,.07); }
+  ol, ul { padding-right: 1.4rem; margin: .5rem 0; }
+  li { margin-bottom: .35rem; }
+  .files td { font-family: Consolas, monospace; direction: ltr; unicode-bidi: embed; }
+  .footer { text-align: center; color: var(--muted); font-size: .78rem; margin-top: 1.5rem; }
+  .step { margin-bottom: 1.1rem; }
+  .kbd {
+    background: rgba(148,163,184,.15); border: 1px solid var(--line); border-radius: .3rem;
+    padding: .05rem .4rem; font-size: .8rem; color: #fff;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card">
+    <h1>
+      🛰️ NetMoniX — راهنمای سرویس ویندوزی
+      <span class="badge">v1.1.0</span>
+    </h1>
+    <p style="margin:.3rem 0 0; color: var(--muted); font-size:.9rem;">
+      با این راهنما NetMoniX به‌صورت سرویس ویندوزی نصب می‌شود: <b class="ok">۳۰ ثانیه بعد از هر بار روشن شدن سیستم</b>
+      به‌صورت خودکار در پس‌زمینه اجرا می‌شود — بدون پنجره کنسول، بدون نیاز به ورود کاربر، بدون باز شدن مرورگر.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">۱</span> فایل‌های سرویس</h2>
+    <p>همه فایل‌ها در پوشه <span class="path">tools\service</span> کنار برنامه قرار دارند:</p>
+    <table class="files">
+      <tr><th>فایل</th><th>کار</th><th>دسترسی</th></tr>
+      <tr><td>install.bat</td><td>نصب سرویس — اجرای خودکار در روشن شدن ویندوز</td><td><span class="warn">Administrator</span></td></tr>
+      <tr><td>uninstall.bat</td><td>حذف سرویس + توقف برنامه</td><td><span class="warn">Administrator</span></td></tr>
+      <tr><td>service_start.bat</td><td>اجرای دستی در پس‌زمینه (بدون پنجره)</td><td>کاربر عادی</td></tr>
+      <tr><td>service_ctl.bat</td><td>توقف یا راه‌اندازی مجدد برنامه در حال اجرا</td><td>کاربر عادی</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">۲</span> نصب سرویس — قدم به قدم</h2>
+    <div class="step">
+      <b>۱.</b> به پوشه برنامه بروید: <span class="path">tools\service</span>
+    </div>
+    <div class="step">
+      <b>۲.</b> روی فایل <span class="path">install.bat</span> <b class="warn">راست‌کلیک</b> → <b>Run as Administrator</b>
+      <div class="note">⚠️ نصب سرویس حتماً با دسترسی Administrator انجام می‌شود؛ در غیر این صورت خطای «Access is denied» می‌گیرید.</div>
+    </div>
+    <div class="step">
+      <b>۳.</b> پیام موفقیت را ببینید:
+<pre>s============================================
+ سرویس NetMoniX نصب شد
+ - ۳۰ ثانیه بعد از روشن شدن ویندوز اجرا می‌شود
+ - به‌عنوان SYSTEM بدون نیاز به ورود کاربر
+ - داشبورد: http://localhost:8000
+ - لاگ: logs\service.log
+============================================</pre>
+    </div>
+    <div class="step">
+      <b>۴.</b> برای اجرای فوری همین حالا (بدون نیاز به ری‌استارت ویندوز):
+      فایل <span class="path">service_start.bat</span> را دابل‌کلیک کنید — برنامه در پس‌زمینه بالا می‌آید.
+    </div>
+    <div class="note ok">
+      ✅ <b>تمام!</b> از این به بعد با هر بار روشن شدن سیستم، NetMoniX خودکار بالا می‌آید و داشبورد روی
+      <span class="path">http://localhost:8000</span> در دسترس است.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">۳</span> مدیریتی روزمره</h2>
+    <table>
+      <tr><th>می‌خواهم…</th><th>این کار را بکن</th></tr>
+      <tr><td>برنامه موقتاً متوقف شود</td><td><span class="path">service_ctl.bat stop</span></td></tr>
+      <tr><td>برنامه دوباره بالا بیاید</td><td><span class="path">service_ctl.bat restart</span></td></tr>
+      <tr><td>سرویس کاملاً حذف شود</td><td><span class="path">uninstall.bat</span> (Run as Administrator)</td></tr>
+      <tr><td>وضعیت تسک در ویندوز</td><td><span class="path">taskschd.msc</span> → Task Scheduler Library → NetMoniX</td></tr>
+      <tr><td>مشاهده لاگ اجرا</td><td><span class="path">logs\service.log</span> کنار برنامه</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">۴</span> نکات فنی</h2>
+    <ul>
+      <li>سرویس با <b>Task Scheduler ویندوز</b> ساخته می‌شود — بدون وابستگی جدید (NSSM/pywin32 لازم نیست).</li>
+      <li>حساب اجرا <b>SYSTEM</b> است و با بالاترین سطح دسترسی (HIGHEST) اجرا می‌شود.</li>
+      <li>در حالت سرویس، متغیر <code>NETMONIX_SERVICE=1</code> تنظیم می‌شود؛ برنامه مرورگر را باز نمی‌کند و لاگ را در <span class="path">logs\service.log</span> می‌نویسد.</li>
+      <li>اگر پورت پیش‌فرض (۸۰۰۰) را تغییر داده‌اید، قبل از نصب متغیر محیطی <code>NETMONIX_PORT</code> را در <span class="path">service_start.bat</span> اضافه کنید.</li>
+      <li>اسکریپت به‌صورت خودکار <b>pythonw.exe</b> (بدون پنجره کنسول) را از PATH یا مسیر نصب پایتون پیدا می‌کند.</li>
+      <li>نصب nmap برای موتور اسکن Nmap اختیاری است و مستقل از سرویس است.</li>
+    </ul>
+    <div class="note info">
+      💡 <b>رفع مشکل رایج:</b> اگر سرویس بالا نمی‌آید، اول <span class="path">service_start.bat</span> را دستی اجرا کنید و
+      <span class="path">logs\service.log</span> را ببینید — بیشترِ موارد، python در PATH نبودن یا قفل بودن فایل دیتابیس است.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">۵</span> حذف کامل</h2>
+    <ol>
+      <li><span class="path">uninstall.bat</span> → Run as Administrator — سرویس حذف و پروسه متوقف می‌شود.</li>
+      <li>اگر می‌خواهید تاریخچه هم پاک شود، فایل <span class="path">netmonix.db</span> را حذف کنید <span class="warn">(قبلش پشتیبان بگیرید)</span>.</li>
+    </ol>
+    <div class="note">
+      ⚠️ حذف سرویس، داده‌ها را حذف <b>نمی‌کند</b> — تارگت‌ها، رویدادها و تنظیمات شما در
+      <span class="path">netmonix.db</span> باقی می‌مانند و با نصب مجدد همه چیز برمی‌گردد.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">۶</span> سوالات متداول</h2>
+    <ul>
+      <li><b class="text">با قفل شدن کاربر ویندوز، مانیتورینگ قطع می‌شود؟</b><br>نه — سرویس با حساب SYSTEM اجرا می‌شود و به ورود هیچ کاربری وابسته نیست.</li>
+      <li><b class="text">چطور بفهمم سرویس در حال اجراست؟</b><br><span class="path">http://localhost:8000</span> را باز کنید یا در Task Scheduler Library وضعیت تسک NetMoniX را ببینید.</li>
+      <li><b class="text">چند نسخه کنار هم نصب می‌شود؟</b><br>تسک با نام ثابت «NetMoniX» ساخته می‌شود — اجرای مجدد install.bat نسخه قبلی را جایگزین می‌کند (بدون از دست رفتن داده).</li>
+      <li><b class="text">چرا از NSSM/pywin32 استفاده نشده؟</b><br>Task Scheduler همان رفتار را بدون وابستگی و بدون خطر سازگاری نسخه پایتون می‌دهد؛ اجرای pythonw با اسکریپت، restart ساده‌تر هم دارد.</li>
+    </ul>
+  </div>
+
+  <p class="footer">
+    NetMoniX v1.1.0 — سامانه مانیتورینگ شبکه ·
+    <a href="https://software.foxnet.ir" style="color: var(--accent); text-decoration: none;">software.foxnet.ir</a> ·
+    Copy right (C) 1992-2027 By FOXNET Group Ltd.
+  </p>
+</div>
+</body>
+</html>
