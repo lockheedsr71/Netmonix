@@ -54,6 +54,16 @@ async def sync_watchlist(watchlist_id: int) -> dict:
                             await s.delete(mp)
                     kept += 1
                     continue
+            # تارگت موجود با همین آدرس+نوع؟ → اتصال به آن (بدون ساختن تکراری)
+            existing_t = (
+                await s.execute(
+                    select(Target).where(Target.address == item.address, Target.kind == item.kind)
+                )
+            ).scalar_one_or_none()
+            if existing_t:
+                item.target_id = existing_t.id
+                kept += 1
+                continue
             # ساخت تارگت جدید برای این آیتم
             label = item.label or item.address
             t = Target(kind=item.kind, address=item.address, name=label,

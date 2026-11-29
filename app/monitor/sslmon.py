@@ -186,9 +186,16 @@ async def check_target_rdap(target: Target) -> dict:
                 await hub.broadcast({"type": "event", "event": {
                     "kind": "domain_expiring", "ts": int(time.time()), "duration_sec": None,
                     "target_id": target.id, "target_name": name, "target_address": target.address, "detail": detail}})
-                from ..notify.telegram import is_on
-                from .telegram import load_settings_dict as _ls  # noqa: F401
+                # اعلان تلگرام (همین کلید SSL — بخش دامنه)
+                from ..notify.telegram import is_on, queue as tg_queue
 
+                if is_on("tg_notify_ssl"):
+                    tg_queue.put(
+                        "⚠️ <b>هشدار انقضای ثبت دامنه</b>\n"
+                        f"دامنه: <b>{target.address}</b>\n"
+                        f"وضعیت: {round(days)} روز دیگر\n"
+                        f"زمان: {time.strftime('%H:%M:%S')}"
+                    )
                 wh_queue.put_event("⚠️ انقضای ثبت دامنه", detail, kind="domain_expiring", target=target.address)
         return {"ok": True, "days_left": days}
 

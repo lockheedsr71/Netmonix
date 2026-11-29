@@ -496,6 +496,10 @@ async def websocket_endpoint(ws: WebSocket):
     if not username:
         await ws.close(code=4401)
         return
+    # تا تغییر رمز پیش‌فرض، اتصال WS هم قفل است
+    if await auth_mod.needs_password_change():
+        await ws.close(code=4403)
+        return
     await hub.connect(ws)
     try:
         while True:

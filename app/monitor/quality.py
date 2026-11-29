@@ -128,12 +128,7 @@ async def evaluate(target_id: int) -> dict | None:
     })
 
     if not in_maint:
-        from ..notify.bot import notify_quality, wh_queue
+        from ..notify.bot import notify_quality
 
-        await notify_quality(kind, name, t.address, q)
-        wh_queue.put_event(
-            "📉 افت کیفیت" if kind == "degraded" else "📈 بازگشت کیفیت",
-            f"تارگت: <b>{name}</b> (<code>{t.address}</code>)<br>{detail}",
-            kind=kind, target=t.address,
-        )
+        await notify_quality(kind, name, t.address, q)  # تلگرام + وب‌هوک داخلش هست
     return q

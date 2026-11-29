@@ -79,8 +79,9 @@ async def check_and_notify(target_id: int, host: str, name: str) -> dict:
     now_ts = int(time.time())
     if res["mismatch"] and host not in _mismatched:
         _mismatched.add(host)
-        detail = (f"نتایج DNS برای {host} بین resolverها ناهماهنگ است "
-                  f"(احتمال تحریف/فیلترینگ) — system: {', '.join(res['results'][0]['ips'][:3]) or 'بدون پاسخ'}")
+        detail = (f"نتایج DNS برای {host} بین resolverها ناهماهنگ است (سطح /16) "
+                  f"— احتمال تحریف/فیلترینگ یا edge متفاوت CDN — "
+                  f"system: {', '.join(res['results'][0]['ips'][:3]) or 'بدون پاسخ'}")
         async with SessionLocal() as s:
             s.add(Event(target_id=target_id, kind="dns_mismatch", ts=now_ts, detail=detail))
             await s.commit()

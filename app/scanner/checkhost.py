@@ -95,14 +95,24 @@ def _parse_node_result(ctype: str, node_res) -> dict:
     except Exception:
         pass
     try:
-        if isinstance(node_res, dict):  # http
-            return {"status": str(node_res.get("status", "?")), "latency_ms": node_res.get("total_time"),
+        if isinstance(node_res, dict):  # http: {status, status_code, time(ثانیه), msg}
+            code = node_res.get("status_code")
+            t = node_res.get("time")
+            lat = round(t * 1000) if isinstance(t, (int, float)) else None
+            return {"status": str(code or node_res.get("status", "?")),
+                    "latency_ms": lat,
                     "detail": str(node_res.get("msg") or "")[:80]}
-        if ctype == "dns" and isinstance(node_res, list):
-            flat = node_res
-            while isinstance(flat, list) and flat and isinstance(flat[0], list):
-                flat = flat[0]
-            return {"status": "OK", "latency_ms": None, "detail": ",".join(str(a) for a in flat[:3])}
+        if ctype == "dns":
+            if isinstance(node_res, dict):  # {"A": [...], "AAAA": [...]}
+                recs = (node_res.get("A") or node_res.get("AAAA") or [])
+                return {"status": "OK" if recs else "EMPTY", "latency_ms": None,
+                        "detail": ",".join(str(a) for a in recs[:3])}
+            if isinstance(node_res, list):
+                flat = node_res
+                while isinstance(flat, list) and flat and isinstance(flat[0], (list, dict)):
+                    flat = flat[0]
+                return {"status": "OK", "latency_ms": None,
+                        "detail": ",".join(str(a) for a in flat[:3]) if flat else "بدون رکورد"}
     except Exception:
         pass
     return {"status": "؟", "latency_ms": None, "detail": str(node_res)[:80]}
@@ -135,8 +145,20 @@ async def get_result(rid: str, ctype: str) -> dict:
     return {"ok": True, "finished": pending == 0, "pending": pending, "results": results}
 
 
+_probe_last: dict[str, float] = {}  # جلوگیری از کوهن در flapping (محدودیت نرخ check-host)
+
+
 async def auto_outage_probe(host: str, on_done) -> None:
-    """پس از قطع یک تارگت: چک ping از ایران + جهانی → خلاصه به on_done(detail)."""
+    """پس از قطع یک تارگت: چک ping از ایران + جهانی → خلاصه به on_done(detail).
+
+    برای هر host حداقل ۱۲۰ ثانیه فاصله — در طوفان flapping نرخ سرویس حفظ می‌شود.
+    """
+    now = time.time()
+    last = _probe_last.get(host)
+    if last and now - last < 120:
+        await on_done("بررسی چندمکانی: اخیراً اجرا شده (فاصله ۲ دقیقه‌ای)")
+        return
+    _probe_last[host] = now
     started = await start_check("ping", host, nodes_list=DEFAULT_NODES)
     if not started.get("ok"):
         await on_done(f"بررسی چندمکانی ناموفق: {started.get('error')}")

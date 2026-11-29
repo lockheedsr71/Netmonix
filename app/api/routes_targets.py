@@ -102,6 +102,9 @@ async def patch_target(target_id: int, body: TargetPatch):
                 ).scalar_one_or_none()
                 if dup:
                     raise HTTPException(409, "این آدرس قبلاً به‌عنوان تارگت ثبت شده است")
+                from ..monitor import dnsmon as _dnsmon
+
+                _dnsmon.clear(t.address)  # وضعیت DNS آدرس قبلی حذف شود
                 t.address = new_addr
                 address_changed = True
                 # last_ip دامنه قدیمی نباید با دامنه/IP جدید مقایسه شود (رویداد DNS کاذب)
@@ -135,7 +138,11 @@ async def delete_target(target_id: int):
         if cert:
             await s.delete(cert)
         t = await s.get(Target, target_id)
-        await s.delete(t)
+        if t:
+            from ..monitor import dnsmon as _dnsmon
+
+            _dnsmon.clear(t.address)  # وضعیت DNS تارگت حذف‌شده پاک شود
+            await s.delete(t)
         await s.commit()
     await hub.broadcast({"type": "target_deleted", "target_id": target_id})
     return {"deleted": True}
