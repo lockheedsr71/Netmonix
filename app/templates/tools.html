@@ -1,9 +1,108 @@
 {% extends "base.html" %}
 {% block content %}
 
-<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
-  <!-- بررسی چندمکانی -->
-  <div class="card xl:col-span-2">
+<!-- تب‌ها -->
+<div class="flex gap-1.5 flex-wrap mb-3" id="tool-tabs">
+  <button class="btn btn-ghost btn-sm tab-btn active-range" data-tab="ip">IP من</button>
+  <button class="btn btn-ghost btn-sm tab-btn" data-tab="dns">DNS</button>
+  <button class="btn btn-ghost btn-sm tab-btn" data-tab="speed">سرعت اینترنت</button>
+  <button class="btn btn-ghost btn-sm tab-btn" data-tab="reach">دسترسی‌پذیری</button>
+  <button class="btn btn-ghost btn-sm tab-btn" data-tab="checkhost">بررسی چندمکانی</button>
+  <button class="btn btn-ghost btn-sm tab-btn" data-tab="lookup">استعلام IP/دامنه</button>
+</div>
+
+<!-- ================= تب IP ================= -->
+<section id="tab-ip" class="tab-panel space-y-3">
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+    <div class="card p-3.5">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-bold text-white text-sm">IP من — سرور NetMoniX</h3>
+        <button id="btn-myip" class="btn btn-ghost btn-sm">↻</button>
+      </div>
+      <div id="myip-body" class="text-sm text-muted"><div class="spinner inline-block"></div></div>
+    </div>
+    <div class="card p-3.5">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-bold text-white text-sm">IP و مسیر خروج</h3>
+        <button id="btn-multiip" class="btn btn-ghost btn-sm">↻</button>
+      </div>
+      <div id="multiip-body" class="text-sm text-muted"><div class="spinner inline-block"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= تب DNS ================= -->
+<section id="tab-dns" class="tab-panel space-y-3 hidden">
+  <div class="card p-3.5">
+    <div class="flex flex-col lg:flex-row gap-2 lg:items-end justify-between mb-3">
+      <div>
+        <h3 class="font-bold text-white text-sm">ماتریس رزولورهای DNS</h3>
+        <p class="text-[.68rem] text-muted">تاخیر و پاسخ هر رزولور عمومی برای دامنه‌های انتخابی — سبک MyIP</p>
+      </div>
+      <div class="flex gap-1.5 flex-wrap">
+        <input id="dns-domains" class="inp mono w-64" placeholder="google.com,youtube.com" dir="ltr">
+        <button id="btn-dns-matrix" class="btn btn-primary btn-sm">اجرای ماتریس</button>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="tbl" id="dns-table">
+        <thead><tr id="dns-head"><th>رزولور</th></tr></thead>
+        <tbody id="dns-tbody"><tr><td class="text-center text-muted py-6" colspan="9">در حال اجرا…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card p-3.5">
+    <h3 class="font-bold text-white text-sm mb-2">استعلام DNS با رزولور دلخواه</h3>
+    <div class="flex gap-1.5 flex-wrap">
+      <input id="dns-q" class="inp mono flex-1 min-w-48" placeholder="دامنه…" dir="ltr">
+      <input id="dns-server" class="inp mono w-44" placeholder="رزولور (خالی = سیستم)" dir="ltr">
+      <button id="btn-dns-resolve" class="btn btn-primary btn-sm">استعلام</button>
+    </div>
+    <div id="dns-res-body" class="mt-2 text-sm text-muted">نتیجه اینجا می‌آید.</div>
+  </div>
+</section>
+
+<!-- ================= تب سرعت ================= -->
+<section id="tab-speed" class="tab-panel space-y-3 hidden">
+  <div class="card p-3.5">
+    <div class="flex flex-col lg:flex-row gap-2 lg:items-end justify-between mb-3">
+      <div>
+        <h3 class="font-bold text-white text-sm">تست سرعت — سرور NetMoniX</h3>
+        <p class="text-[.68rem] text-muted">دانلود/آپلود/تاخیر از speed.cloudflare.com (مستقیم از سرور)</p>
+      </div>
+      <div class="flex gap-1.5 items-center">
+        <label class="text-xs text-muted">حجم دانلود:</label>
+        <select id="spd-mb" class="inp w-28">
+          <option value="5">۵ مگابایت</option>
+          <option value="10" selected>۱۰ مگابایت</option>
+          <option value="25">۲۵ مگابایت</option>
+          <option value="50">۵۰ مگابایت</option>
+          <option value="100">۱۰۰ مگابایت</option>
+        </select>
+        <button id="btn-speed" class="btn btn-primary btn-sm">▶ شروع تست</button>
+      </div>
+    </div>
+    <div id="speed-body" class="text-sm text-muted">برای شروع، دکمهٔ تست را بزنید.</div>
+  </div>
+</section>
+
+<!-- ================= تب دسترسی‌پذیری ================= -->
+<section id="tab-reach" class="tab-panel space-y-3 hidden">
+  <div class="card p-3.5">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h3 class="font-bold text-white text-sm">دسترسی‌پذیری سرویس‌ها از سرور</h3>
+        <p class="text-[.68rem] text-muted">وضعیت و تاخیر اتصال مستقیم سرور به سرویس‌های معروف</p>
+      </div>
+      <button id="btn-reach" class="btn btn-primary btn-sm">↻ بررسی</button>
+    </div>
+    <div id="reach-body" class="text-sm text-muted"><div class="spinner inline-block"></div></div>
+  </div>
+</section>
+
+<!-- ================= تب چندمکانی ================= -->
+<section id="tab-checkhost" class="tab-panel hidden">
+  <div class="card">
     <div class="flex flex-col lg:flex-row gap-2 lg:items-end px-4 py-2.5 border-b border-line">
       <div class="flex-1">
         <h3 class="font-bold text-white text-sm">بررسی چندمکانی (check-host)</h3>
@@ -34,17 +133,10 @@
       </table>
     </div>
   </div>
+</section>
 
-  <!-- IP من -->
-  <div class="card p-3.5">
-    <div class="flex items-center justify-between mb-2">
-      <h3 class="font-bold text-white text-sm">IP من — سرور NetMoniX</h3>
-      <button id="btn-myip" class="btn btn-ghost btn-sm">↻</button>
-    </div>
-    <div id="myip-body" class="text-sm text-muted">دکمه ↻ را بزنید.</div>
-  </div>
-
-  <!-- استعلام IP/دامنه -->
+<!-- ================= تب استعلام ================= -->
+<section id="tab-lookup" class="tab-panel hidden">
   <div class="card p-3.5">
     <h3 class="font-bold text-white text-sm mb-2">استعلام IP / دامنه</h3>
     <div class="flex gap-1.5">
@@ -53,10 +145,143 @@
     </div>
     <div id="il-body" class="mt-2 text-sm text-muted">نتیجه اینجا می‌آید.</div>
   </div>
-</div>
+</section>
 
 <script>
-// ---------- بررسی چندمکانی ----------
+// ---------- تب‌ها ----------
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active-range', b.dataset.tab === name));
+  localStorage.setItem('nx_tool_tab', name);
+}
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+// ---------- ردیف کلید/مقدار مشترک ----------
+const row = (k, v) => v ? `<div class="flex justify-between py-0.5 border-b border-line last:border-0"><span class="text-muted">${k}</span><span class="text-slate-200 num" dir="ltr">${esc(String(v))}</span></div>` : '';
+const flagBadge = (d) => [
+  d.proxy ? '<span class="badge badge-down"><span class="dot"></span>پروکسی/VPN</span>' : '',
+  d.hosting ? '<span class="badge badge-paused"><span class="dot"></span>دیتاسنتر</span>' : '',
+  d.mobile ? '<span class="badge badge-unknown"><span class="dot"></span>موبایل</span>' : '',
+].filter(Boolean).join(' ');
+
+// ---------- تب IP ----------
+async function loadMyIp() {
+  const box = document.getElementById('myip-body');
+  box.innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const d = await api('/api/tools/my-ip');
+    box.innerHTML = `
+      <div class="text-xl font-bold text-accent mono text-center my-1" dir="ltr">${esc(d.ip)}</div>
+      <div class="text-center text-[.65rem] text-muted mb-1" dir="ltr">IPv4: ${esc(d.ipv4 || '—')} · IPv6: ${esc(d.ipv6 || 'ندارد')}</div>
+      ${d.via_proxy ? `<div class="text-center text-[.68rem] text-warn mb-1" dir="ltr">⚠ مسیر پروکسی متفاوت: ${esc(d.proxy_ip)} (${esc(d.proxy_source || '')})</div>` : ''}
+      ${flagBadge(d) ? `<div class="flex justify-center gap-1 mb-1">${flagBadge(d)}</div>` : ''}
+      ${row('ISP', d.isp)}${row('کشور', d.country)}${row('شهر', d.city)}${row('ASN', d.asn ? 'AS' + faNum(d.asn) : null)}${row('دارنده AS', d.as_holder)}${row('منبع', d.source)}`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+}
+document.getElementById('btn-myip').addEventListener('click', loadMyIp);
+
+// مسیر خروج: IP مستقیم در برابر پروکسی محیطی
+async function loadMultiIp() {
+  const box = document.getElementById('multiip-body');
+  box.innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const d = await api('/api/tools/public-ip');
+    box.innerHTML = `
+      <div class="text-xl font-bold text-accent mono text-center my-1" dir="ltr">${esc(d.ipv4)}</div>
+      ${row('IPv6', d.ipv6)}
+      ${row('سرویس منبع', d.source)}
+      ${row('مسیر خروج', d.via_proxy ? '⚠ پروکسی محیطی فعال' : 'مستقیم (بدون پروکسی)')}
+      ${d.via_proxy ? row('IP از مسیر پروکسی', d.proxy_ip) : ''}`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+}
+document.getElementById('btn-multiip').addEventListener('click', loadMultiIp);
+
+// ---------- تب DNS ----------
+async function runDnsMatrix() {
+  const tb = document.getElementById('dns-tbody');
+  const head = document.getElementById('dns-head');
+  const domains = (document.getElementById('dns-domains').value.trim() || 'google.com,youtube.com,github.com')
+    .split(',').map(s => s.trim()).filter(Boolean).slice(0, 4);
+  head.innerHTML = '<th>رزولور</th>' + domains.map(d => `<th class="num">${esc(d)}</th>`).join('') + '<th>میانگین</th>';
+  tb.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-6"><span class="spinner inline-block"></span></td></tr>';
+  try {
+    const m = await api(`/api/tools/dns-matrix?domains=${encodeURIComponent(domains.join(','))}`);
+    tb.innerHTML = m.servers.map(s => `
+      <tr>
+        <td><span class="font-semibold text-slate-200">${esc(s.name)}</span> <span class="text-[.65rem] text-muted num">${esc(s.ip)}</span></td>
+        ${m.domains.map(d => {
+          const r = s.results[d];
+          if (!r || !r.ok) return '<td><span class="text-bad text-xs">بدون پاسخ</span></td>';
+          return `<td class="num text-xs"><span class="${r.ms < 150 ? 'text-ok' : r.ms < 500 ? 'text-warn' : 'text-bad'}">${faNum(r.ms)}ms</span><div class="text-[.6rem] text-muted" dir="ltr">${esc(r.ip || '')}</div></td>`;
+        }).join('')}
+        <td class="num ${s.avg_ms == null ? 'text-bad' : s.avg_ms < 150 ? 'text-ok' : s.avg_ms < 500 ? 'text-warn' : 'text-bad'}">${s.avg_ms == null ? '—' : faNum(s.avg_ms) + 'ms'}</td>
+      </tr>`).join('');
+  } catch (e) { tb.innerHTML = `<tr><td colspan="9" class="text-bad text-xs py-6">${esc(e.message)}</td></tr>`; }
+}
+document.getElementById('btn-dns-matrix').addEventListener('click', runDnsMatrix);
+
+document.getElementById('btn-dns-resolve').addEventListener('click', async () => {
+  const q = document.getElementById('dns-q').value.trim();
+  if (!q) return toast('دامنه را وارد کنید', 'info');
+  const server = document.getElementById('dns-server').value.trim();
+  const box = document.getElementById('dns-res-body');
+  box.innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const r = await api(`/api/tools/dns-resolve?q=${encodeURIComponent(q)}&server=${encodeURIComponent(server)}`);
+    box.innerHTML = `
+      <div class="flex flex-wrap gap-x-8 gap-y-1">
+        ${row('A', (r.a || []).join(', '))}${row('AAAA', (r.aaaa || []).join(', '))}${row('MX', (r.mx || []).length ? r.mx.join(', ') : null)}${row('TXT', (r.txt || []).join(' | '))}${row('تاخیر', r.ms ? faNum(r.ms) + 'ms' : null)}${row('رزولور', r.server)}
+      </div>`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+});
+document.getElementById('dns-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-dns-resolve').click(); });
+
+// ---------- تب سرعت ----------
+document.getElementById('btn-speed').addEventListener('click', async () => {
+  const mb = parseInt(document.getElementById('spd-mb').value);
+  const box = document.getElementById('speed-body');
+  const btn = document.getElementById('btn-speed');
+  btn.disabled = true;
+  box.innerHTML = `<div class="flex items-center gap-2 text-muted"><span class="spinner inline-block"></span> در حال تست… (${faNum(mb)} مگابایت دانلود + آپلود) تا ~۳۰ ثانیه</div>`;
+  try {
+    const r = await api(`/api/tools/speed-test?mb=${mb}`, { method: 'POST' });
+    const big = (v, u, cls) => `<div class="card stat-card"><div class="stat-label">${u}</div><div class="stat-value mono ${cls}">${v == null ? '—' : faNum(v)}</div></div>`;
+    box.innerHTML = `
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 my-2">
+        ${big(r.download_mbps, 'دانلود (Mbps)', 'text-ok')}
+        ${big(r.upload_mbps, 'آپلود (Mbps)', 'text-accent')}
+        ${big(r.latency_ms, 'تاخیر (ms)', 'text-warn')}
+        ${big(r.jitter_ms, 'Jitter (ms)', 'text-slate-300')}
+      </div>
+      <p class="text-[.68rem] text-muted">حجم تست: ${faNum(r.download_mb)} مگابایت از speed.cloudflare.com — سرعت واقعی سرور NetMoniX</p>`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+  btn.disabled = false;
+});
+
+// ---------- تب دسترسی‌پذیری ----------
+async function loadReach() {
+  const box = document.getElementById('reach-body');
+  box.innerHTML = '<div class="spinner inline-block"></div>';
+  try {
+    const r = await api('/api/tools/reachability');
+    box.innerHTML = `
+      <div class="text-xs text-muted mb-2">${faNum(r.reachable)} از ${faNum(r.total)} سرویس پاسخ دادند</div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+        ${r.results.map(x => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${x.ok ? 'border-ok/30 bg-ok/5' : 'border-bad/30 bg-bad/5'}">
+            <div>
+              <div class="text-sm font-semibold ${x.ok ? 'text-ok' : 'text-bad'}">${esc(x.name)}</div>
+              <div class="text-[.62rem] text-muted">${x.ok ? 'HTTP ' + faNum(x.code) : esc(x.error || 'قطع')}</div>
+            </div>
+            <div class="num text-sm ${x.ms < 500 ? 'text-ok' : x.ms < 2000 ? 'text-warn' : 'text-bad'}">${faNum(x.ms)}ms</div>
+          </div>`).join('')}
+      </div>`;
+  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
+}
+document.getElementById('btn-reach').addEventListener('click', loadReach);
+
+// ---------- چندمکانی ----------
 let chRid = null, chType = null, chDone = true, chNodesInfo = {};
 
 document.getElementById('btn-ch-run').addEventListener('click', async () => {
@@ -67,7 +292,7 @@ document.getElementById('btn-ch-run').addEventListener('click', async () => {
   let body = { type, host };
   if (preset === 'ir+global') body.nodes = ['ir1.node.check-host.net', 'ir3.node.check-host.net', 'de1.node.check-host.net', 'us1.node.check-host.net'];
   else if (preset === 'global') body.nodes = ['de1.node.check-host.net', 'us1.node.check-host.net', 'fr2.node.check-host.net', 'ru1.node.check-host.net'];
-  else body.max_nodes = preset === 'all' ? 30 : 8;  // ir → سمت سرور نودهای ایران را انتخاب می‌کنیم
+  else body.max_nodes = preset === 'all' ? 30 : 8;
   if (preset === 'ir') body.nodes = ['ir1.node.check-host.net', 'ir2.node.check-host.net', 'ir3.node.check-host.net', 'ir4.node.check-host.net', 'ir5.node.check-host.net', 'ir6.node.check-host.net', 'ir7.node.check-host.net', 'ir8.node.check-host.net'];
   document.getElementById('btn-ch-run').disabled = true;
   try {
@@ -120,29 +345,7 @@ async function pollCh() {
   setTimeout(pollCh, 3000);
 }
 
-// ---------- IP من ----------
-async function loadMyIp() {
-  const box = document.getElementById('myip-body');
-  box.innerHTML = '<div class="spinner inline-block"></div>';
-  try {
-    const d = await api('/api/tools/my-ip');
-    const row = (k, v) => v ? `<div class="flex justify-between py-0.5 border-b border-line last:border-0"><span class="text-muted">${k}</span><span class="text-slate-200 num" dir="ltr">${esc(v)}</span></div>` : '';
-    const flags = [
-      d.proxy ? '<span class="badge badge-down"><span class="dot"></span>پروکسی/VPN</span>' : '',
-      d.hosting ? '<span class="badge badge-paused"><span class="dot"></span>دیتاسنتر</span>' : '',
-      d.mobile ? '<span class="badge badge-unknown"><span class="dot"></span>موبایل</span>' : '',
-    ].filter(Boolean).join(' ');
-    box.innerHTML = `
-      <div class="text-xl font-bold text-accent mono text-center my-1" dir="ltr">${esc(d.ip)}</div>
-      <div class="text-center text-[.65rem] text-muted mb-1" dir="ltr">IPv4: ${esc(d.ipv4 || '—')} · IPv6: ${esc(d.ipv6 || 'ندارد')}</div>
-      ${flags ? `<div class="flex justify-center gap-1 mb-1">${flags}</div>` : ''}
-      ${row('ISP', d.isp)}${row('کشور', d.country)}${row('شهر', d.city)}${row('ASN', d.asn ? 'AS' + faNum(d.asn) : null)}${row('دارنده AS', d.as_holder)}`;
-  } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
-}
-document.getElementById('btn-myip').addEventListener('click', loadMyIp);
-loadMyIp();
-
-// ---------- استعلام IP/دامنه ----------
+// ---------- استعلام ----------
 document.getElementById('btn-il').addEventListener('click', async () => {
   const q = document.getElementById('il-q').value.trim();
   if (!q) return toast('IP یا دامنه را وارد کنید', 'info');
@@ -150,18 +353,16 @@ document.getElementById('btn-il').addEventListener('click', async () => {
   box.innerHTML = '<div class="spinner inline-block"></div>';
   try {
     const d = await api(`/api/tools/ip-lookup?q=${encodeURIComponent(q)}`);
-    const row = (k, v) => v ? `<div class="flex justify-between py-0.5 border-b border-line last:border-0"><span class="text-muted">${k}</span><span class="text-slate-200 num" dir="ltr">${esc(String(v))}</span></div>` : '';
-    const flags = [
-      d.proxy ? '<span class="badge badge-down"><span class="dot"></span>پروکسی/VPN</span>' : '',
-      d.hosting ? '<span class="badge badge-paused"><span class="dot"></span>دیتاسنتر</span>' : '',
-      d.mobile ? '<span class="badge badge-unknown"><span class="dot"></span>موبایل</span>' : '',
-    ].filter(Boolean).join(' ');
     box.innerHTML = `
       <div class="text-lg font-bold text-accent mono text-center my-1.5" dir="ltr">${esc(d.ip)}</div>
-      ${flags ? `<div class="flex justify-center gap-1 mb-1">${flags}</div>` : ''}
+      ${flagBadge(d) ? `<div class="flex justify-center gap-1 mb-1">${flagBadge(d)}</div>` : ''}
       ${row('ISP', d.isp)}${row('سازمان', d.org)}${row('کشور', d.country)}${row('استان/شهر', [d.region, d.city].filter(Boolean).join(' / '))}${row('ASN', d.asn ? 'AS' + faNum(d.asn) : null)}${row('دارنده AS', d.as_holder)}${row('منطقه زمانی', d.timezone)}`;
   } catch (e) { box.innerHTML = `<span class="text-bad text-xs">${esc(e.message)}</span>`; }
 });
 document.getElementById('il-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-il').click(); });
+
+// ---------- شروع ----------
+showTab(localStorage.getItem('nx_tool_tab') || 'ip');
+loadMyIp(); loadMultiIp(); loadReach(); runDnsMatrix();
 </script>
 {% endblock %}

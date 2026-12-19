@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block header %}سیگنال مودم LTE{% endblock %}
+{% block content %}
+
+<!-- وضعیت فعلی -->
+<div class="card p-5">
+  <div class="flex flex-col lg:flex-row gap-4 lg:items-center">
+    <div class="flex-1">
+      <div class="flex items-center gap-3">
+        <span id="m-state" class="badge badge-unknown"><span class="dot"></span>در انتظار نمونه…</span>
+        <h2 class="text-xl font-bold text-white">مودم LTE</h2>
+      </div>
+      <div class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted" id="m-meta"></div>
+    </div>
+    <div class="flex gap-2">
+      <button id="btn-check" class="btn btn-ghost">نمونه‌برداری فوری</button>
+      <a href="/settings" class="btn btn-ghost">تنظیمات</a>
+    </div>
+  </div>
+</div>
+
+<!-- کاشی‌های سیگنال -->
+<div class="grid grid-cols-2 xl:grid-cols-5 gap-4">
+  <div class="card stat-card"><div class="stat-label">RSRP (dBm)</div><div id="v-rsrp" class="stat-value mono">—</div><div id="q-rsrp" class="text-xs text-muted mt-0.5">—</div></div>
+  <div class="card stat-card"><div class="stat-label">RSRQ (dB)</div><div id="v-rsrq" class="stat-value mono">—</div><div id="q-rsrq" class="text-xs text-muted mt-0.5">—</div></div>
+  <div class="card stat-card"><div class="stat-label">SINR (dB)</div><div id="v-sinr" class="stat-value mono">—</div><div id="q-sinr" class="text-xs text-muted mt-0.5">—</div></div>
+  <div class="card stat-card"><div class="stat-label">RSSI (dBm)</div><div id="v-rssi" class="stat-value mono">—</div><div id="q-rssi" class="text-xs text-muted mt-0.5">—</div></div>
+  <div class="card stat-card"><div class="stat-label">TX Power (dBm)</div><div id="v-tx_power" class="stat-value mono">—</div><div id="q-tx_power" class="text-xs text-muted mt-0.5">—</div></div>
+</div>
+
+<!-- اطلاعات سلول -->
+<div class="card p-5">
+  <h3 class="font-bold text-white mb-3">سلول و اتصال</h3>
+  <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 text-sm">
+    <div><div class="text-xs text-muted">Physical Cell ID</div><div id="c-pci" class="num font-semibold text-slate-200">—</div></div>
+    <div><div class="text-xs text-muted">EARFCN</div><div id="c-earfcn" class="num font-semibold text-slate-200">—</div></div>
+    <div><div class="text-xs text-muted">باند</div><div id="c-band" class="num font-semibold text-slate-200">—</div></div>
+    <div><div class="text-xs text-muted">پهنای باند DL</div><div id="c-dl_bw" class="num font-semibold text-slate-200">—</div></div>
+    <div><div class="text-xs text-muted">وضعیت RRC</div><div id="c-rrc_state" class="num font-semibold text-slate-200">—</div></div>
+    <div><div class="text-xs text-muted">MCS پایین‌رو/بالا‌رو</div><div id="c-mcs" class="num font-semibold text-slate-200">—</div></div>
+    <div><div class="text-xs text-muted">اتصال اینترنت</div><div id="c-connect" class="font-semibold">—</div></div>
+    <div><div class="text-xs text-muted">WAN IP</div><div id="c-wan_ip" class="num font-semibold text-accent">—</div></div>
+  </div>
+</div>
+
+<!-- نمودار -->
+<div class="card p-5">
+  <div class="flex flex-col lg:flex-row gap-3 lg:items-center justify-between mb-4">
+    <div>
+      <h3 class="font-bold text-white">نمودار سیگنال</h3>
+      <p class="text-xs text-muted mt-0.5">محور dBm (راست): RSRP / RSSI / TX Power — محور dB (چپ): SINR / RSRQ</p>
+    </div>
+    <div class="flex gap-1.5 flex-wrap" id="range-btns">
+      <button class="btn btn-ghost btn-sm range-btn" data-m="30">۳۰ دقیقه</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="60">۱ ساعت</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="360">۶ ساعت</button>
+      <button class="btn btn-ghost btn-sm range-btn active-range" data-m="1440">۲۴ ساعت</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="10080">۷ روز</button>
+      <button class="btn btn-ghost btn-sm range-btn" data-m="43200">۳۰ روز</button>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-4 mb-3 text-sm" id="field-toggles">
+    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="field-cb" data-f="rsrp" checked> <span style="color:#22d3ee">RSRP</span></label>
+    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="field-cb" data-f="sinr" checked> <span style="color:#a78bfa">SINR</span></label>
+    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="field-cb" data-f="rsrq"> <span style="color:#fbbf24">RSRQ</span></label>
+    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="field-cb" data-f="rssi"> <span style="color:#34d399">RSSI</span></label>
+    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="field-cb" data-f="tx_power"> <span style="color:#fb7185">TX Power</span></label>
+  </div>
+  <div class="h-80"><canvas id="lteChart"></canvas></div>
+  <div class="flex flex-wrap gap-3 text-[.65rem] text-muted mt-2">
+    <span><span class="inline-block w-3 h-2 align-middle" style="background:rgba(251,113,133,.16);border:1px solid rgba(251,113,133,.5)"></span> نوار قرمز = مودم پاسخ نداده</span>
+  </div>
+</div>
+
+<!-- تایم‌لاین -->
+<div class="card p-5">
+  <div class="flex flex-col lg:flex-row gap-3 lg:items-center justify-between mb-3">
+    <h3 class="font-bold text-white">تایم‌لاین وضعیت</h3>
+    <div class="flex gap-3 text-xs text-muted">
+      <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-sm seg-ok inline-block"></span> متصل</span>
+      <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-sm seg-warn inline-block"></span> مودم هست، اینترنت قطع</span>
+      <span class="flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-sm seg-bad inline-block"></span> مودم در دسترس نیست</span>
+    </div>
+  </div>
+  <div class="timeline" id="timeline"></div>
+  <div class="timeline-ticks" id="timeline-ticks"></div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 text-sm" id="tl-stats"></div>
+</div>
+
+<!-- آمار بازه -->
+<div class="card">
+  <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+    <div>
+      <h3 class="font-bold text-white">آمار بازه</h3>
+      <p class="text-xs text-muted mt-0.5" id="stats-window">بازه ۲۴ ساعت</p>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead><tr><th>فیلد</th><th>آخرین</th><th>کمینه</th><th>میانگین</th><th>بیشینه</th></tr></thead>
+      <tbody id="stats-tbody"><tr><td colspan="5" class="text-center text-muted py-8">—</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ---------- تعریف فیلدها: کلید = ستون LteSample ----------
+const FIELDS = {
+  rsrp:     { label: 'RSRP',  unit: 'dBm', axis: 'y1', color: '#22d3ee',
+              levels: [[-80, 'عالی', 'text-ok'], [-90, 'خوب', 'text-ok'], [-100, 'متوسط', 'text-warn'], [-Infinity, 'ضعیف', 'text-bad']] },
+  rsrq:     { label: 'RSRQ',  unit: 'dB',  axis: 'y2', color: '#fbbf24',
+              levels: [[-10, 'عالی', 'text-ok'], [-15, 'خوب', 'text-ok'], [-20, 'متوسط', 'text-warn'], [-Infinity, 'ضعیف', 'text-bad']] },
+  sinr:     { label: 'SINR',  unit: 'dB',  axis: 'y2', color: '#a78bfa',
+              levels: [[20, 'عالی', 'text-ok'], [13, 'خوب', 'text-ok'], [0, 'متوسط', 'text-warn'], [-Infinity, 'ضعیف', 'text-bad']] },
+  rssi:     { label: 'RSSI',  unit: 'dBm', axis: 'y1', color: '#34d399',
+              levels: [[-60, 'عالی', 'text-ok'], [-70, 'خوب', 'text-ok'], [-80, 'متوسط', 'text-warn'], [-Infinity, 'ضعیف', 'text-bad']] },
+  tx_power: { label: 'TX Power', unit: 'dBm', axis: 'y1', color: '#fb7185', levels: null },
+};
+// فیلدهای عددی که فقط در جدول آمار می‌آیند (نمودار نمی‌شوند — مقادیر شناسه‌ای)
+const INFO_FIELDS = {
+  earfcn: 'EARFCN', pci: 'Physical Cell ID', cell_id: 'Serving Cell ID',
+  cinr: 'CINR (dB)', rsrp2: 'RSRP2 (dBm)', sinr2: 'SINR2 (dB)',
+};
+let curMinutes = 1440;
+let chart = null;
+
+// ---------- رنگ کیفی ----------
+function quality(field, v) {
+  const lv = FIELDS[field]?.levels;
+  if (!lv || v == null) return ['', 'text-muted'];
+  for (const [thr, label, cls] of lv) if (v >= thr) return [label, cls];
+  return ['', 'text-muted'];
+}
+const fmtVal = (v) => v == null ? '—' : faNum(Number.isInteger(v) ? v : v.toFixed(1));
+const rangeLabel = (m) => m >= 1440 ? `بازه ${faNum(Math.round(m / 1440))} روز` : `بازه ${faNum(m)} دقیقه`;
+
+// ---------- وضعیت فعلی ----------
+function renderStatus(s) {
+  const stEl = document.getElementById('m-state');
+  let cls = 'badge-up', label = 'مودم آنلاین';
+  if (!s || s.ok === false) { cls = 'badge-down'; label = 'مودم در دسترس نیست'; }
+  else if (s.connect_status && s.connect_status.toLowerCase() !== 'connect') { cls = 'badge-paused'; label = 'اینترنت مودم قطع است'; }
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<span class="badge ${cls}"><span class="dot"></span>${label}</span>`;
+  const nb = wrap.firstElementChild; nb.id = 'm-state'; stEl.replaceWith(nb);
+
+  document.getElementById('m-meta').innerHTML = s ? `
+    <span>آخرین نمونه: <span class="num text-slate-300">${faTime(s.ts, true)}</span></span>
+    ${s.band != null ? `<span>باند: <span class="num text-slate-300">${faNum(s.band)}</span></span>` : ''}
+    ${s.error ? `<span class="text-bad">خطا: ${esc(s.error)}</span>` : ''}`
+    : '<span>هنوز نمونه‌ای ثبت نشده</span>';
+
+  for (const f of Object.keys(FIELDS)) {
+    const v = s && s.ok ? s[f] : null;
+    const [q, qc] = quality(f, v);
+    const vEl = document.getElementById('v-' + f);
+    vEl.textContent = fmtVal(v);
+    vEl.className = 'stat-value mono ' + qc;
+    const qEl = document.getElementById('q-' + f);
+    qEl.textContent = q ? `${q} · ${FIELDS[f].unit}` : FIELDS[f].unit;
+    qEl.className = 'text-xs mt-0.5 ' + qc;
+  }
+
+  const set = (id, v) => { document.getElementById(id).textContent = v == null || v === '' ? '—' : (typeof v === 'number' ? faNum(v) : esc(v)); };
+  set('c-pci', s?.pci); set('c-earfcn', s?.earfcn); set('c-band', s?.band); set('c-dl_bw', s?.dl_bw); set('c-rrc_state', s?.rrc_state);
+  set('c-mcs', s?.dl_mcs || s?.ul_mcs ? `${s.dl_mcs || '—'} / ${s.ul_mcs || '—'}` : null);
+  set('c-wan_ip', s?.wan_ip);
+  const ce = document.getElementById('c-connect');
+  if (!s || s.ok === false) { ce.textContent = '—'; ce.className = 'font-semibold text-muted'; }
+  else if (s.connect_status && s.connect_status.toLowerCase() !== 'connect') { ce.textContent = 'قطع'; ce.className = 'font-semibold text-bad'; }
+  else { ce.textContent = 'متصل'; ce.className = 'font-semibold text-ok'; }
+}
+
+// ---------- نمودار ----------
+function selectedFields() {
+  return [...document.querySelectorAll('.field-cb:checked')].map(cb => cb.dataset.f);
+}
+
+async function loadChart() {
+  const fields = selectedFields();
+  const el = document.getElementById('lteChart');
+  if (!fields.length) {
+    if (chart) { chart.destroy(); chart = null; }
+    return;
+  }
+  const { points, outages } = await api(`/api/lte/metrics?minutes=${curMinutes}&fields=${fields.join(',')}`);
+  const showPoints = curMinutes <= 60;
+  const datasets = fields.map(f => ({
+    label: FIELDS[f].label, data: points.filter(p => p[f] != null).map(p => ({ x: p.ts * 1000, y: p[f] })),
+    yAxisID: FIELDS[f].axis, borderColor: FIELDS[f].color, backgroundColor: FIELDS[f].color,
+    borderWidth: 1.8, tension: .3, pointRadius: showPoints ? 2 : 0, spanGaps: true,
+  }));
+  if (chart) chart.destroy();
+  chart = new Chart(el, {
+    type: 'line',
+    data: { datasets },
+    options: {
+      maintainAspectRatio: false, parsing: false,
+      interaction: HOVER_INTERACTION,
+      scales: {
+        x: {
+          type: 'time', grid: { display: false },
+          ticks: { maxTicksLimit: 10, callback: faTimeTick(curMinutes * 60000) },
+          min: (Date.now() / 1000 - curMinutes * 60) * 1000, max: Date.now(),
+        },
+        // محور y1 (dBm): RSRP/RSSI/TX — محور y2 (dB): SINR/RSRQ
+        y1: { position: 'right', beginAtZero: false, title: { display: true, text: 'dBm' },
+              grid: { color: 'rgba(148,163,184,.08)' } },
+        y2: { position: 'left', beginAtZero: false, title: { display: true, text: 'dB' },
+              grid: { drawOnChartArea: false } },
+      },
+      plugins: {
+        outageSpans: { ranges: outages || [] },
+        legend: { display: true, labels: { color: '#94a3b8', boxWidth: 12, boxHeight: 2, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const ts = items[0].parsed.x / 1000;
+              const d = new Date(ts * 1000);
+              const date = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(d);
+              const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d);
+              return `${date} — ${time}`;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+// ---------- تایم‌لاین ----------
+async function loadTimeline() {
+  const t = await api(`/api/lte/timeline?minutes=${curMinutes}`);
+  const nowSec = Date.now() / 1000;
+  const startTs = nowSec - curMinutes * 60;
+  const span = curMinutes * 60;
+  const tl = document.getElementById('timeline');
+  if (!t.segments.length) {
+    tl.innerHTML = '<div class="seg seg-unknown" style="width:100%"></div>';
+    document.getElementById('timeline-ticks').innerHTML = '';
+    document.getElementById('tl-stats').innerHTML = '';
+    return;
+  }
+  tl.innerHTML = t.segments.map(s => {
+    const st = Math.max(s.start, startTs), en = Math.min(s.end, nowSec);
+    const w = (en - st) / span * 100;
+    if (w <= 0) return '';
+    return `<div class="seg seg-${s.state}" style="width:${w}%"></div>`;
+  }).join('');
+  document.getElementById('timeline-ticks').innerHTML =
+    [0, .25, .5, .75, 1].map(f => `<span>${faTime(startTs + span * f)}</span>`).join('');
+  document.getElementById('tl-stats').innerHTML = `
+    <div><div class="text-xs text-muted">در دسترس بودن مودم</div><div class="font-bold text-ok text-lg">${t.down_count == null ? '—' : `${faNum(availabilityPct(t, span))}٪`}</div></div>
+    <div><div class="text-xs text-muted">قطعی مودم</div><div class="font-bold ${t.down_count ? 'text-bad' : 'text-ok'} text-lg">${faNum(t.down_count)} بار — ${faDuration(t.down_sec)}</div></div>
+    <div><div class="text-xs text-muted">قطعی اینترنت (با مودم روشن)</div><div class="font-bold ${t.wan_down_count ? 'text-warn' : 'text-ok'} text-lg">${faNum(t.wan_down_count)} بار — ${faDuration(t.wan_down_sec)}</div></div>
+    <div><div class="text-xs text-muted">بازه</div><div class="font-bold text-slate-200 text-lg">${rangeLabel(curMinutes)}</div></div>`;
+}
+const availabilityPct = (t, span) => Math.max(0, Math.min(100, 100 - (t.down_sec / span) * 100)).toFixed(1);
+
+// ---------- آمار بازه ----------
+async function loadStats() {
+  const s = await api(`/api/lte/stats?minutes=${curMinutes}`);
+  document.getElementById('stats-window').textContent = `${rangeLabel(curMinutes)} — ${faNum(s.samples)} نمونه، دسترسی مودم ${s.availability_pct == null ? '—' : faNum(s.availability_pct) + '٪'}`;
+  const tb = document.getElementById('stats-tbody');
+  if (!s.samples) {
+    tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-8">برای این بازه داده‌ای ثبت نشده است.</td></tr>';
+    return;
+  }
+  const rows = [];
+  for (const [f, cfg] of Object.entries(FIELDS)) rows.push([cfg.label + (cfg.unit ? ` (${cfg.unit})` : ''), s.fields[f]]);
+  for (const [f, label] of Object.entries(INFO_FIELDS)) rows.push([label, s.fields[f]]);
+  tb.innerHTML = rows.map(([label, v]) => `
+    <tr>
+      <td class="font-semibold text-slate-200">${label}</td>
+      ${['last', 'min', 'avg', 'max'].map(k => `<td class="num ${k === 'last' ? 'text-slate-200' : 'text-slate-400'}">${v && v[k] != null ? faNum(v[k]) : '—'}</td>`).join('')}
+    </tr>`).join('');
+}
+
+// ---------- رویدادها ----------
+document.querySelectorAll('.range-btn').forEach(b => b.addEventListener('click', () => {
+  curMinutes = parseInt(b.dataset.m);
+  document.querySelectorAll('.range-btn').forEach(x => x.classList.remove('active-range'));
+  b.classList.add('active-range');
+  loadChart(); loadTimeline(); loadStats();
+}));
+document.querySelectorAll('.field-cb').forEach(cb => cb.addEventListener('change', loadChart));
+
+document.getElementById('btn-check').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-check');
+  btn.disabled = true;
+  try {
+    const s = await api('/api/lte/check-now', { method: 'POST' });
+    renderStatus(s);
+    toast(s.ok ? 'نمونه‌برداری انجام شد' : `خطا: ${s.error || 'نامشخص'}`, s.ok ? 'ok' : 'bad');
+    loadChart(); loadTimeline(); loadStats();
+  } catch (e) { toast(e.message, 'bad'); }
+  btn.disabled = false;
+});
+
+// زنده: هر نمونهٔ جدید → کاشی‌ها فوری، نمودار با تأخیر (throttle ۱۵ ثانیه)
+let _lastChart = 0;
+onWS('lte_sample', (m) => {
+  renderStatus(m.sample);
+  const now = Date.now();
+  if (now - _lastChart < 15000) return;
+  _lastChart = now;
+  loadChart(); loadTimeline(); loadStats();
+});
+
+// ---------- شروع ----------
+async function init() {
+  try { renderStatus(await api('/api/lte/status')); } catch (e) { /* تا اولین نمونه خالی می‌ماند */ }
+  loadChart(); loadTimeline(); loadStats();
+}
+init();
+</script>
+<style>
+.active-range { background: rgba(34,211,238,.15) !important; color: #22d3ee !important; border-color: rgba(34,211,238,.35) !important; }
+.seg-warn { background: linear-gradient(180deg, rgba(251,191,36,.8), rgba(251,191,36,.5)); }
+</style>
+{% endblock %}

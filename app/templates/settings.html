@@ -83,6 +83,23 @@
           </label>
         </div>
       </div>
+      <div class="pt-4 border-t border-line">
+        <label class="flex items-center gap-2 cursor-pointer mb-3">
+          <input id="s-lte_enabled" type="checkbox" class="w-4 h-4 accent-cyan-400">
+          <span class="text-sm font-bold text-white">مانیتورینگ سیگنال مودم LTE</span>
+        </label>
+        <p class="text-xs text-muted mb-3">نمونه‌برداری دوره‌ای RSRP/RSRQ/SINR/RSSI از پنل مودم و رسم نمودار در صفحهٔ «سیگنال مودم LTE»</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-muted block mb-1">آدرس مودم</label>
+            <input id="s-lte_modem_url" class="inp mono" dir="ltr" placeholder="http://192.168.95.1">
+          </div>
+          <div>
+            <label class="text-xs text-muted block mb-1">فاصله نمونه‌برداری (ثانیه)</label>
+            <input id="s-lte_interval_sec" type="number" min="5" max="3600" class="inp mono">
+          </div>
+        </div>
+      </div>
       <button id="btn-save" class="btn btn-primary">ذخیره تنظیمات</button>
     </div>
 
@@ -237,9 +254,9 @@
 </div>
 
 <script>
-const FIELDS = ['default_interval', 'ping_timeout_ms', 'fail_threshold', 'ok_threshold', 'metric_retention_days', 'default_ports', 'q_loss_pct', 'q_latency_ms', 'q_window', 'snmp_community', 'ssl_interval_hours'];
+const FIELDS = ['default_interval', 'ping_timeout_ms', 'fail_threshold', 'ok_threshold', 'metric_retention_days', 'default_ports', 'q_loss_pct', 'q_latency_ms', 'q_window', 'snmp_community', 'ssl_interval_hours', 'lte_modem_url', 'lte_interval_sec'];
 const TG_TEXT = ['tg_bot_token', 'tg_chat_id', 'tg_proxy', 'tg_report_hour'];
-const TG_TOGGLE = ['tg_enabled', 'tg_notify_down', 'tg_notify_up', 'tg_notify_port', 'tg_notify_dns', 'tg_notify_newdev', 'tg_notify_quality', 'tg_daily_report', 'q_enabled', 'wh_enabled', 'snmp_enabled', 'ssl_enabled', 'tg_notify_ssl'];
+const TG_TOGGLE = ['tg_enabled', 'tg_notify_down', 'tg_notify_up', 'tg_notify_port', 'tg_notify_dns', 'tg_notify_newdev', 'tg_notify_quality', 'tg_daily_report', 'q_enabled', 'wh_enabled', 'snmp_enabled', 'ssl_enabled', 'tg_notify_ssl', 'lte_enabled'];
 const WH_TEXT = ['wh_url'];
 
 async function load() {
@@ -258,7 +275,7 @@ function collect() {
   const body = {};
   FIELDS.forEach(k => {
     const el = document.getElementById('s-' + k);
-    if (el) body[k] = (k === 'default_ports' || k === 'snmp_community') ? el.value : parseInt(el.value);
+    if (el) body[k] = (k === 'default_ports' || k === 'snmp_community' || k === 'lte_modem_url') ? el.value.trim() : parseInt(el.value);
   });
   TG_TOGGLE.forEach(k => {
     const el = document.getElementById('s-' + k);

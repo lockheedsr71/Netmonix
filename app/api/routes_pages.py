@@ -37,33 +37,33 @@ def _ctx(request: Request, page: str, title: str, **extra) -> dict:
 
 @router.get("/", response_class=HTMLResponse)
 async def page_dashboard(request: Request):
-    return templates.TemplateResponse("dashboard.html", _ctx(request, "dashboard", "نمای کلی"))
+    return templates.TemplateResponse(request, "dashboard.html", context=_ctx(request, "dashboard", "نمای کلی"))
 
 
 @router.get("/login", response_class=HTMLResponse)
 async def page_login(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request})
+    return templates.TemplateResponse(request, "login.html", context={"request": request})
 
 
 @router.get("/status-page", response_class=HTMLResponse)
 async def page_status_public(request: Request):
-    return templates.TemplateResponse("status_page.html", {"request": request})
+    return templates.TemplateResponse(request, "status_page.html", context={"request": request})
 
 
 @router.get("/discovery", response_class=HTMLResponse)
 async def page_discovery(request: Request):
-    return templates.TemplateResponse("discovery.html", _ctx(request, "discovery", "اسکن شبکه"))
+    return templates.TemplateResponse(request, "discovery.html", context=_ctx(request, "discovery", "اسکن شبکه"))
 
 
 @router.get("/targets", response_class=HTMLResponse)
 async def page_targets(request: Request):
-    return templates.TemplateResponse("targets.html", _ctx(request, "targets", "تارگت‌ها"))
+    return templates.TemplateResponse(request, "targets.html", context=_ctx(request, "targets", "تارگت‌ها"))
 
 
 @router.get("/targets/{target_id}", response_class=HTMLResponse)
 async def page_target_detail(request: Request, target_id: int):
     return templates.TemplateResponse(
-        "target_detail.html", _ctx(request, "target_detail", "جزئیات تارگت", target_id=target_id)
+        request, "target_detail.html", context=_ctx(request, "target_detail", "جزئیات تارگت", target_id=target_id)
     )
 
 
@@ -77,35 +77,40 @@ async def page_ports(request: Request):
         5060, 5432, 5555, 5900, 5985, 6379, 8080, 8443, 8888, 9090, 9200, 11211, 27017,
     ]))))
     return templates.TemplateResponse(
-        "ports.html", _ctx(request, "ports", "پورت‌ها و پروتکل‌ها", preset_top100=",".join(map(str, top)))
+        request, "ports.html", context=_ctx(request, "ports", "پورت‌ها و پروتکل‌ها", preset_top100=",".join(map(str, top)))
     )
 
 
 @router.get("/events", response_class=HTMLResponse)
 async def page_events(request: Request):
-    return templates.TemplateResponse("events.html", _ctx(request, "events", "رویدادها"))
+    return templates.TemplateResponse(request, "events.html", context=_ctx(request, "events", "رویدادها"))
 
 
 @router.get("/settings", response_class=HTMLResponse)
 async def page_settings(request: Request):
-    return templates.TemplateResponse("settings.html", _ctx(request, "settings", "تنظیمات"))
+    return templates.TemplateResponse(request, "settings.html", context=_ctx(request, "settings", "تنظیمات"))
 
 
 @router.get("/lists", response_class=HTMLResponse)
 async def page_lists(request: Request):
-    return templates.TemplateResponse("lists.html", _ctx(request, "lists", "لیست‌های مانیتورینگ"))
+    return templates.TemplateResponse(request, "lists.html", context=_ctx(request, "lists", "لیست‌های مانیتورینگ"))
 
 
 @router.get("/tools", response_class=HTMLResponse)
 async def page_tools(request: Request):
-    return templates.TemplateResponse("tools.html", _ctx(request, "tools", "ابزارها"))
+    return templates.TemplateResponse(request, "tools.html", context=_ctx(request, "tools", "ابزارها"))
 
 
 @router.get("/ssl", response_class=HTMLResponse)
 async def page_ssl(request: Request):
-    return templates.TemplateResponse("ssl.html", _ctx(request, "ssl", "مانیتورینگ SSL"))
+    return templates.TemplateResponse(request, "ssl.html", context=_ctx(request, "ssl", "مانیتورینگ SSL"))
 
 
 @router.get("/about", response_class=HTMLResponse)
 async def page_about(request: Request):
-    return templates.TemplateResponse("about.html", _ctx(request, "about", "درباره"))
+    return templates.TemplateResponse(request, "about.html", context=_ctx(request, "about", "درباره"))
+
+
+@router.get("/lte", response_class=HTMLResponse)
+async def page_lte(request: Request):
+    return templates.TemplateResponse(request, "lte.html", context=_ctx(request, "lte", "سیگنال مودم LTE"))

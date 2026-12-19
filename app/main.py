@@ -9,7 +9,9 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import auth
-from .api import routes_lists, routes_misc, routes_pages, routes_ports, routes_scan, routes_ssl, routes_targets
+from .api import (
+    routes_lists, routes_lte, routes_misc, routes_pages, routes_ports, routes_scan, routes_ssl, routes_targets,
+)
 from .api.ws import hub
 from .config import APP_DIR, settings
 from .database import init_db
@@ -36,6 +38,10 @@ async def lifespan(app: FastAPI):
     from .monitor import sslmon
 
     sslmon.start()
+    # نمونه‌برداری سیگنال مودم LTE
+    from .monitor import ltemon
+
+    ltemon.start()
     # ردیاب تغییر IP عمومی سرور (ipify)
     from .scanner import iptools
 
@@ -56,6 +62,9 @@ async def lifespan(app: FastAPI):
     from .monitor import sslmon as _sslmon
 
     _sslmon.stop()
+    from .monitor import ltemon as _ltemon
+
+    _ltemon.stop()
     from .scanner import iptools as _iptools
 
     _iptools.stop_tracker()
@@ -63,7 +72,7 @@ async def lifespan(app: FastAPI):
     await hub.broadcast({"type": "server_stopping"})
 
 
-app = FastAPI(title="NetMoniX", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="NetMoniX", version="1.2.0", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -100,6 +109,7 @@ app.include_router(routes_ports.router)
 app.include_router(routes_misc.router)
 app.include_router(routes_ssl.router)
 app.include_router(routes_lists.router)
+app.include_router(routes_lte.router)
 app.include_router(routes_ssl.dns_router)
 app.include_router(routes_ssl.tools_router)
 

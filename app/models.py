@@ -248,3 +248,39 @@ class SslCert(Base):
     warned_7: Mapped[bool] = mapped_column(Boolean, default=False)
     warned_3: Mapped[bool] = mapped_column(Boolean, default=False)
     last_check: Mapped[int | None] = mapped_column(Integer, default=None)
+
+
+class LteSample(Base):
+    """سری زمانی سیگنال مودم LTE — یک ردیف به‌ازای هر نمونه‌برداری.
+
+    فیلدهای عددی سیگنال برای رسم نمودار؛ ok=False یعنی مودم جواب نداد (error پر است).
+    """
+    __tablename__ = "lte_samples"
+    __table_args__ = (Index("ix_lte_samples_ts", "ts"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[int] = mapped_column(Integer, default=now)
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str | None] = mapped_column(String(200), default=None)
+    # سیگنال (dB / dBm) — واحد هر فیلد در FIELDS فرانت‌اند
+    rsrp: Mapped[float | None] = mapped_column(Float, default=None)       # dBm
+    rsrp2: Mapped[float | None] = mapped_column(Float, default=None)      # dBm — ساختگاه دوم (MIMO)
+    rsrq: Mapped[float | None] = mapped_column(Float, default=None)       # dB
+    sinr: Mapped[float | None] = mapped_column(Float, default=None)       # dB
+    sinr2: Mapped[float | None] = mapped_column(Float, default=None)      # dB
+    cinr: Mapped[float | None] = mapped_column(Float, default=None)       # dB
+    rssi: Mapped[float | None] = mapped_column(Float, default=None)       # dBm
+    tx_power: Mapped[float | None] = mapped_column(Float, default=None)   # dBm
+    # سلول و باند
+    earfcn: Mapped[int | None] = mapped_column(Integer, default=None)     # EARFCN/ARFCN
+    pci: Mapped[int | None] = mapped_column(Integer, default=None)        # Physical Cell ID
+    cell_id: Mapped[int | None] = mapped_column(Integer, default=None)    # Serving Cell ID
+    band: Mapped[str | None] = mapped_column(String(20), default=None)    # Frequency Band
+    dl_bw: Mapped[str | None] = mapped_column(String(10), default=None)   # Downlink Bandwidth
+    ul_bw: Mapped[str | None] = mapped_column(String(10), default=None)   # Uplink Bandwidth
+    rrc_state: Mapped[str | None] = mapped_column(String(20), default=None)  # CONNECTED / IDLE
+    dl_mcs: Mapped[str | None] = mapped_column(String(10), default=None)
+    ul_mcs: Mapped[str | None] = mapped_column(String(10), default=None)
+    # وضعیت اتصال داده (از فرمان وضعیت سیستم)
+    connect_status: Mapped[str | None] = mapped_column(String(20), default=None)  # connect / disconnect
+    wan_ip: Mapped[str | None] = mapped_column(String(45), default=None)

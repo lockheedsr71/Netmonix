@@ -99,6 +99,10 @@ class SettingsUpdate(BaseModel):
     ssl_enabled: str | None = Field(None, pattern="^[01]$")
     ssl_interval_hours: int | None = Field(None, ge=1, le=168)
     tg_notify_ssl: str | None = Field(None, pattern="^[01]$")
+    # مانیتورینگ سیگنال LTE
+    lte_enabled: str | None = Field(None, pattern="^[01]$")
+    lte_modem_url: str | None = Field(None, max_length=200)
+    lte_interval_sec: int | None = Field(None, ge=5, le=3600)
 
 
 class EventNote(BaseModel):

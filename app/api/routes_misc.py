@@ -140,6 +140,8 @@ SETTING_KEYS = (
     "snmp_enabled", "snmp_community",
     # مانیتورینگ SSL
     "ssl_enabled", "ssl_interval_hours", "tg_notify_ssl",
+    # مانیتورینگ سیگنال LTE
+    "lte_enabled", "lte_modem_url", "lte_interval_sec",
 )
 
 
@@ -186,7 +188,7 @@ async def save_settings(body: SettingsUpdate):
     settings.fail_threshold = cfg["fail_threshold"]
     settings.ok_threshold = cfg["ok_threshold"]
     settings.metric_retention_days = cfg["metric_retention_days"]
-    # راه‌اندازی مجدد ربات با تنظیمات جدید
+    # راه‌اندازی مجدد ربات با تنظیمات جدید (کش تنظیمات هم آنجا باطل می‌شود)
     from ..notify.bot import reload_and_restart
 
     await reload_and_restart()

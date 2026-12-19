@@ -8,3 +8,4 @@ netmonix.db-shm
 # فایل‌های موقت پایتون
 __pycache__/
 *.pyc
+*.exe

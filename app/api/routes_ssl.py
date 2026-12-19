@@ -214,3 +214,53 @@ async def ip_lookup(q: str):
     if not res.get("ok"):
         raise HTTPException(400, res.get("error") or "خطا")
     return res
+
+
+@tools_router.get("/public-ip")
+async def public_ip():
+    """IP عمومی سرور (چند سرویسی) — بدون اطلاعات مکانی؛ سریع و سبک."""
+    from ..scanner.iptools import public_ip as _public_ip
+
+    res = await _public_ip()
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error") or "خطا")
+    return res
+
+
+@tools_router.get("/dns-matrix")
+async def dns_matrix(domains: str = ""):
+    """ماتریس رزولور×دامنه: تاخیر و IP از هر رزولور عمومی."""
+    from ..scanner.nettools import dns_matrix as _matrix
+
+    wanted = [d.strip() for d in domains.split(",") if d.strip()] or None
+    return await _matrix(wanted)
+
+
+@tools_router.get("/dns-resolve")
+async def dns_resolve(q: str, server: str = ""):
+    """استعلام کامل DNS یک دامنه با رزولور دلخواه (خالی = سیستم)."""
+    from ..scanner.nettools import dns_resolve as _resolve
+
+    res = await _resolve(q.strip(), server.strip())
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error") or "خطا")
+    return res
+
+
+@tools_router.post("/speed-test")
+async def speed_test(mb: int = 10):
+    """تست سرعت دانلود/آپلود/تاخیر از speed.cloudflare.com (۱ تا ۱۰۰ مگابایت)."""
+    from ..scanner.nettools import speed_test as _speed
+
+    res = await _speed(max(1, min(mb, 100)))
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error") or "خطا")
+    return res
+
+
+@tools_router.get("/reachability")
+async def reachability():
+    """وضعیت دسترسی مستقیم سرور به سرویس‌های معروف + تاخیر."""
+    from ..scanner.nettools import reachability as _reach
+
+    return await _reach()

@@ -53,29 +53,83 @@ async def lookup(target: str) -> dict:
     }
 
 
-# ---------- IP عمومی سرور (ipify) + رصد تغییر ----------
+# ---------- IP عمومی سرور (چند سرویسی) + رصد تغییر ----------
+
+# سرویس‌های تعیین IP — به‌ترتیب امتحان می‌شوند؛ بعضی شبکه‌ها بعضی را مسدود می‌کنند
+# (مثلا api.ipify.org روی شبکه‌های ایران timeout می‌دهد ولی api64/ip.sb جواب می‌دهد)
+_IP_ECHO_V4 = (
+    ("https://api64.ipify.org?format=json", "ipify64", "json"),
+    ("https://api.ip.sb/ip", "ip.sb", "text"),
+    ("https://www.cloudflare.com/cdn-cgi/trace", "cloudflare", "trace"),
+    ("http://ip-api.com/json/?fields=status,query", "ip-api", "json"),
+    ("https://api.ipify.org?format=json", "ipify", "json"),
+)
+
+
+async def _fetch_ip(client, url: str, kind: str) -> str | None:
+    """یک سرویس echo-IP را صدا می‌زند و فقط IP خالص را برمی‌گرداند (خطا → None)."""
+    try:
+        r = await client.get(url)
+        if kind == "json":
+            data = r.json()
+            if url.startswith("http://ip-api") and data.get("status") != "success":
+                return None
+            return data.get("ip") or data.get("query")
+        if kind == "text":
+            return r.text.strip()
+        # trace فرمت key=value دارد
+        for line in r.text.splitlines():
+            if line.startswith("ip="):
+                return line[3:].strip() or None
+    except Exception:
+        return None
+    return None
+
 
 async def public_ip() -> dict:
-    """IP عمومی سرور از ipify — IPv4 + تست پشتیبانی IPv6."""
+    """IP عمومی سرور — چند سرویسی، با تشخیص مسیر (مستقیم/پروکسی محیطی).
+
+    httpx به‌طور پیش‌فرض http_proxy محیط را می‌خواند؛ برای «IP مستقیم» آن را
+    بی‌اثر می‌کنیم و مسیر پروکسی را جداگانه برای مقایسه می‌پرسیم.
+    """
     import httpx
 
-    v4 = v6 = None
-    async with httpx.AsyncClient(timeout=10) as client:
+    async def _probe(trust_env: bool) -> dict:
+        v4 = None
+        source = None
+        async with httpx.AsyncClient(timeout=8, trust_env=trust_env) as client:
+            for url, name, kind in _IP_ECHO_V4:
+                v4 = await _fetch_ip(client, url, kind)
+                if v4:
+                    source = name
+                    break
+        return {"ipv4": v4, "source": source}
+
+    direct = await _probe(trust_env=False)
+    if not direct["ipv4"]:
+        return {"ok": False, "error": "هیچ سرویس تعیین IP از مسیر مستقیم پاسخ نداد (اینترنت سرور قطع است؟)"}
+
+    out = {"ok": True, "ipv4": direct["ipv4"], "source": direct["source"], "via_proxy": False}
+
+    # IPv6 (فقط مستقیم — api64 هر دو پروتکل را می‌دهد)
+    async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
+        v6_or_v4 = await _fetch_ip(client, "https://api64.ipify.org?format=json", "json")
+    if v6_or_v4 and ":" in v6_or_v4:
+        out["ipv6"] = v6_or_v4
+
+    # مسیر پروکسی محیطی (در صورت تنظیم بودن) — برای دیدن تفاوت خروجی
+    import os
+
+    if os.getenv("http_proxy") or os.getenv("https_proxy") or os.getenv("all_proxy"):
         try:
-            r = await client.get("https://api.ipify.org?format=json")
-            v4 = r.json().get("ip")
+            proxied = await _probe(trust_env=True)
+            if proxied["ipv4"] and proxied["ipv4"] != direct["ipv4"]:
+                out["proxy_ip"] = proxied["ipv4"]
+                out["proxy_source"] = proxied["source"]
+                out["via_proxy"] = True
         except Exception:
             pass
-        try:
-            r = await client.get("https://api64.ipify.org?format=json")
-            v6_or_v4 = r.json().get("ip")
-            if v6_or_v4 and ":" in v6_or_v4:
-                v6 = v6_or_v4  # شبکه IPv6 دارد
-        except Exception:
-            pass
-    if not v4 and not v6:
-        return {"ok": False, "error": "ipify در دسترس نیست"}
-    return {"ok": True, "ipv4": v4, "ipv6": v6}
+    return out
 
 
 async def my_ip() -> dict:
