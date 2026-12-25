@@ -12,12 +12,13 @@ NUMERIC_KEYS = {
     "default_interval", "ping_timeout_ms", "fail_threshold", "ok_threshold",
     "metric_retention_days", "tg_report_hour",
     "q_loss_pct", "q_latency_ms", "q_window", "ssl_interval_hours", "lte_interval_sec",
+    "lte_rsrp_min", "lte_sinr_min",
 }
 
 TOGGLE_KEYS = ("tg_notify_down", "tg_notify_up", "tg_notify_port",
                "tg_notify_dns", "tg_notify_newdev", "tg_daily_report",
                "tg_notify_quality", "q_enabled", "wh_enabled", "snmp_enabled",
-               "ssl_enabled", "lte_enabled")
+               "ssl_enabled", "lte_enabled", "tg_notify_lte")
 
 TOGGLE_DEFAULTS = {
     "tg_notify_down": "1", "tg_notify_up": "1", "tg_notify_port": "1",
@@ -34,6 +35,8 @@ TOGGLE_DEFAULTS = {
     "ssl_enabled": "1", "ssl_interval_hours": 6, "tg_notify_ssl": "1",
     # مانیتورینگ سیگنال مودم LTE (خواندن وضعیت از پنل مودم)
     "lte_enabled": "1", "lte_modem_url": "http://192.168.95.1", "lte_interval_sec": 15,
+    # هشدارهای LTE: تلگرام + آستانه‌های سیگنال (RSRP منفی‌تر از حد = ضعیف؛ SINR کمتر از حد = ضعیف)
+    "tg_notify_lte": "1", "lte_rsrp_min": -100, "lte_sinr_min": 0,
 }
 
 DEFAULTS = {

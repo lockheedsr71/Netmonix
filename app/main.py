@@ -72,7 +72,7 @@ async def lifespan(app: FastAPI):
     await hub.broadcast({"type": "server_stopping"})
 
 
-app = FastAPI(title="NetMoniX", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title="NetMoniX", version="1.2.1", lifespan=lifespan)
 
 
 @app.middleware("http")

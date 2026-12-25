@@ -103,6 +103,10 @@ class SettingsUpdate(BaseModel):
     lte_enabled: str | None = Field(None, pattern="^[01]$")
     lte_modem_url: str | None = Field(None, max_length=200)
     lte_interval_sec: int | None = Field(None, ge=5, le=3600)
+    # هشدارهای LTE
+    tg_notify_lte: str | None = Field(None, pattern="^[01]$")
+    lte_rsrp_min: int | None = Field(None, ge=-140, le=-40)
+    lte_sinr_min: int | None = Field(None, ge=-20, le=40)
 
 
 class EventNote(BaseModel):

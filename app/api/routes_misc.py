@@ -142,6 +142,7 @@ SETTING_KEYS = (
     "ssl_enabled", "ssl_interval_hours", "tg_notify_ssl",
     # مانیتورینگ سیگنال LTE
     "lte_enabled", "lte_modem_url", "lte_interval_sec",
+    "tg_notify_lte", "lte_rsrp_min", "lte_sinr_min",
 )
 
 
@@ -152,7 +153,14 @@ async def load_settings() -> dict:
     out = {}
     for k in SETTING_KEYS:
         v = stored.get(k, str(DEFAULTS.get(k, "")))
-        out[k] = int(v) if k in NUMERIC_KEYS and str(v).isdigit() else v
+        # isdigit برای اعداد منفی False است — آستانه‌های LTE (dBm/dB منفی) را جدا تبدیل می‌کنیم
+        if k in NUMERIC_KEYS:
+            try:
+                out[k] = int(v)
+            except (TypeError, ValueError):
+                out[k] = v
+        else:
+            out[k] = v
     return out
 
 

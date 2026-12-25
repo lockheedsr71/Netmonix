@@ -99,6 +99,20 @@
             <input id="s-lte_interval_sec" type="number" min="5" max="3600" class="inp mono">
           </div>
         </div>
+        <div class="grid grid-cols-3 gap-3 mt-3">
+          <div>
+            <label class="text-xs text-muted block mb-1">هشدار RSRP ضعیف‌تر از (dBm)</label>
+            <input id="s-lte_rsrp_min" type="number" min="-140" max="-40" class="inp mono">
+          </div>
+          <div>
+            <label class="text-xs text-muted block mb-1">هشدار SINR کمتر از (dB)</label>
+            <input id="s-lte_sinr_min" type="number" min="-20" max="40" class="inp mono">
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer text-sm self-end pb-2">
+            <input id="s-tg_notify_lte" type="checkbox" class="w-4 h-4 accent-cyan-400"> اعلان تلگرام LTE
+          </label>
+        </div>
+        <p class="text-xs text-muted mt-2">هشدارها: قطع دسترسی مودم (۳ خطای متوالی)، بازگشت، افت سیگنال (۴ نمونه متوالی زیر آستانه) و بازگشت سیگنال</p>
       </div>
       <button id="btn-save" class="btn btn-primary">ذخیره تنظیمات</button>
     </div>
@@ -254,9 +268,9 @@
 </div>
 
 <script>
-const FIELDS = ['default_interval', 'ping_timeout_ms', 'fail_threshold', 'ok_threshold', 'metric_retention_days', 'default_ports', 'q_loss_pct', 'q_latency_ms', 'q_window', 'snmp_community', 'ssl_interval_hours', 'lte_modem_url', 'lte_interval_sec'];
+const FIELDS = ['default_interval', 'ping_timeout_ms', 'fail_threshold', 'ok_threshold', 'metric_retention_days', 'default_ports', 'q_loss_pct', 'q_latency_ms', 'q_window', 'snmp_community', 'ssl_interval_hours', 'lte_modem_url', 'lte_interval_sec', 'lte_rsrp_min', 'lte_sinr_min'];
 const TG_TEXT = ['tg_bot_token', 'tg_chat_id', 'tg_proxy', 'tg_report_hour'];
-const TG_TOGGLE = ['tg_enabled', 'tg_notify_down', 'tg_notify_up', 'tg_notify_port', 'tg_notify_dns', 'tg_notify_newdev', 'tg_notify_quality', 'tg_daily_report', 'q_enabled', 'wh_enabled', 'snmp_enabled', 'ssl_enabled', 'tg_notify_ssl', 'lte_enabled'];
+const TG_TOGGLE = ['tg_enabled', 'tg_notify_down', 'tg_notify_up', 'tg_notify_port', 'tg_notify_dns', 'tg_notify_newdev', 'tg_notify_quality', 'tg_daily_report', 'q_enabled', 'wh_enabled', 'snmp_enabled', 'ssl_enabled', 'tg_notify_ssl', 'lte_enabled', 'tg_notify_lte'];
 const WH_TEXT = ['wh_url'];
 
 async function load() {

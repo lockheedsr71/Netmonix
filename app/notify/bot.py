@@ -166,6 +166,82 @@ async def notify_ssl(kind: str, name: str, host: str, days: float | None, detail
     wh_queue.put_event(title, text, kind=kind, target=host)
 
 
+async def notify_lte(kind: str, detail: str) -> None:
+    """اعلان وضعیت مودم LTE: قطع دسترسی / بازگشت / افت سیگنال / بازگشت سیگنال."""
+    if not is_on("tg_notify_lte"):
+        return
+    meta = {
+        "lte_down":    ("📡 قطع دسترسی مودم LTE", "🔴"),
+        "lte_up":      ("📡 بازگشت دسترسی مودم LTE", "🟢"),
+        "lte_degraded": ("📉 افت سیگنال LTE", "⚠️"),
+        "lte_ok":      ("📈 بازگشت سیگنال LTE", "✅"),
+    }
+    title, _icon = meta.get(kind, ("📡 LTE", "📡"))
+    text = f"{title}\n{detail}\nزمان: {_fa_time()}"
+    queue.put(text)
+    wh_queue.put_event(title, text, kind=kind, target="lte-modem")
+
+
+def _lte_signal_line(s) -> str:
+    """یک خط خلاصهٔ سیگنال از ردیف/آمار LteSample."""
+    if not s or not s.get("ok"):
+        return "🔴 مودم پاسخ نمی‌دهد"
+    def v(k, u=""):
+        x = s.get(k)
+        return f"{x}{u}" if x is not None else "—"
+    return f"RSRP: {v('rsrp')}dBm | RSRQ: {v('rsrq')}dB | SINR: {v('sinr')}dB | RSSI: {v('rssi')}dBm"
+
+
+async def _cmd_lte() -> str:
+    """دستور /lte — وضعیت لحظه‌ای مودم + آمار ۲۴ ساعت."""
+    from ..monitor.ltemon import LAST
+    from ..services.lte_stats import lte_stats
+
+    cfg = await load_settings_dict()
+    if cfg.get("lte_enabled") != "1":
+        return "مانیتورینگ LTE غیرفعال است (تنظیمات)."
+    lines = ["📡 <b>وضعیت مودم LTE</b>", ""]
+    if not LAST:
+        lines.append("هنوز نمونه‌ای برداشت نشده — چند ثانیه بعد دوباره امتحان کنید.")
+        return "\n".join(lines)
+    s = LAST
+    if s.get("ok"):
+        lines.append("🟢 مودم آنلاین است")
+        lines.append(f"<code>{_lte_signal_line(s)}</code>")
+        meta_bits = []
+        if s.get("band") is not None:
+            meta_bits.append(f"باند {s['band']}")
+        if s.get("earfcn") is not None:
+            meta_bits.append(f"EARFCN {s['earfcn']}")
+        if s.get("pci") is not None:
+            meta_bits.append(f"PCI {s['pci']}")
+        if s.get("rrc_state"):
+            meta_bits.append(s["rrc_state"])
+        if meta_bits:
+            lines.append(" | ".join(meta_bits))
+        conn = s.get("connect_status")
+        if conn and conn.lower() != "connect":
+            lines.append("⚠️ اتصال اینترنت مودم قطع است")
+        if s.get("wan_ip"):
+            lines.append(f"WAN IP: <code>{s['wan_ip']}</code>")
+    else:
+        lines.append(f"🔴 مودم در دسترس نیست — {s.get('error') or 'نامشخص'}")
+    ts = s.get("ts")
+    if ts:
+        lines.append(f"آخرین نمونه: {_fa_time(ts)}")
+    # آمار ۲۴ ساعت
+    try:
+        st = await lte_stats(1440)
+        if st["samples"]:
+            f = st["fields"]
+            lines += ["", f"📊 <b>۲۴ ساعت</b> — {st['samples']} نمونه، دسترسی {st['availability_pct']}٪"]
+            avg = lambda d: "—" if d["avg"] is None else f"{d['avg']}"
+            lines.append(f"RSRP میانگین: {avg(f['rsrp'])}dBm | SINR میانگین: {avg(f['sinr'])}dB")
+    except Exception:
+        pass
+    return "\n".join(lines)
+
+
 # ---------- دستورات دوطرفه ----------
 
 async def _cmd_status() -> str:
@@ -211,12 +287,14 @@ COMMANDS = {
     "/status": _cmd_status,
     "/down": _cmd_down,
     "/uptime": _cmd_uptime,
+    "/lte": _cmd_lte,
 }
 HELP = (
     "دستورات NetMoniX:\n"
     "/status — وضعیت همه تارگت‌ها\n"
     "/down — فقط قطع‌های فعال\n"
     "/uptime — آپ‌تایم ۲۴ ساعت\n"
+    "/lte — وضعیت سیگنال مودم LTE\n"
 )
 
 
@@ -275,7 +353,12 @@ class TelegramBot:
         cmd = text.split()[0].split("@")[0].lower()
         handler = COMMANDS.get(cmd)
         if handler:
-            reply = await handler()
+            try:
+                reply = await handler()
+            except Exception as exc:
+                # خطای داخل دستور → پیام خطا به کاربر، نه سکوت
+                print(f"[telegram] خطای {cmd}: {exc!r}")
+                reply = f"⚠️ خطا در اجرای {cmd}: {type(exc).__name__}"
         elif cmd == "/start" or cmd == "/help":
             reply = HELP
         elif cmd == "/chatid":
@@ -349,6 +432,27 @@ class TelegramBot:
             m = (down_sum or 0) // 60
             lines.append("")
             lines.append(f"🔻 قطعی‌های ۲۴ ساعت اخیر: {down_count} مورد (مجموع ~{m} دقیقه)")
+
+        # بخش LTE — فقط وقتی مانیتورینگ فعال است
+        cfg = await load_settings_dict()
+        if cfg.get("lte_enabled") == "1":
+            try:
+                from ..services.lte_stats import lte_stats as _lte_stats
+
+                st = await _lte_stats(1440)
+                if st["samples"]:
+                    lines += ["", "📡 <b>مودم LTE (۲۴ ساعت)</b>"]
+                    lines.append(f"دسترسی مودم: {st['availability_pct']}٪")
+                    f = st["fields"]
+                    avg = lambda d: "—" if d["avg"] is None else f"{d['avg']}"
+                    lines.append(
+                        f"RSRP {avg(f['rsrp'])}dBm | SINR {avg(f['sinr'])}dB | RSRQ {avg(f['rsrq'])}dB"
+                    )
+                    meta = st.get("meta") or {}
+                    if meta.get("wan_ip"):
+                        lines.append(f"WAN IP: <code>{meta['wan_ip']}</code>")
+            except Exception as exc:
+                print(f"[telegram] بخش LTE گزارش: {exc!r}")
         return "\n".join(lines)
 
     async def send_test(self) -> None:

@@ -145,7 +145,7 @@ def sample_to_dict(row, fields: list[str] | None = None) -> dict:
 
 
 async def sample_once() -> dict:
-    """یک نمونه‌برداری کامل: خواندن از مودم → ذخیره در DB → خروجی dict نمونه."""
+    """یک نمونه‌برداری کامل: خواندن از مودم → ذخیره در DB → هشدار → خروجی dict نمونه."""
     cfg = await load_settings_dict()
     base = str(cfg.get("lte_modem_url") or "").strip()
     cols: dict = {}
@@ -165,7 +165,86 @@ async def sample_once() -> dict:
 
     global LAST
     LAST = sample_to_dict(row)
+    await _check_alerts(cfg, LAST)
     return LAST
+
+
+# ---------- هشدارها (قطعی دسترسی + افت سیگنال) با dedup ----------
+
+# state در-حافظه: {down_notified, degraded_notified, bad_streak, weak_streak}
+ALERT_STATE: dict = {
+    "down": False,       # اعلان قطع دسترسی فعال است؟
+    "degraded": False,   # اعلان افت سیگنال فعال است؟
+    "bad_streak": 0,     # نمونه‌های متوالی ناموفق
+    "weak_streak": 0,    # نمونه‌های متوالی زیر آستانه
+}
+FAIL_TRIGGER = 3   # خطاهای متوالی برای اعلان قطع مودم
+WEAK_TRIGGER = 4   # نمونه‌های متوالی زیر آستانه برای اعلان افت سیگنال
+
+
+async def _check_alerts(cfg: dict, sample: dict) -> None:
+    """تشخیص قطع/بازگشت دسترسی مودم و افت/بازگشت سیگنال — هر حالت فقط یک‌بار اعلان می‌شود."""
+    from ..notify.bot import notify_lte
+
+    if sample.get("ok"):
+        if ALERT_STATE["down"]:
+            # بازگشت دسترسی پس از قطعی ثبت‌شده
+            ALERT_STATE["down"] = False
+            await notify_lte("lte_up",
+                             f"مودم دوباره پاسخ داد.\n<code>{_sig_line(sample)}</code>")
+        ALERT_STATE["bad_streak"] = 0
+        await _check_signal(cfg, sample)
+    else:
+        ALERT_STATE["bad_streak"] += 1
+        if ALERT_STATE["bad_streak"] == FAIL_TRIGGER:
+            ALERT_STATE["down"] = True
+            await notify_lte("lte_down", f"علت: {sample.get('error') or 'نامشخص'}")
+        elif ALERT_STATE["bad_streak"] > FAIL_TRIGGER:
+            pass  # اعلان قطع قبلاً داده شده
+        # در قطع کامل، افت سیگنال reset می‌شود
+        ALERT_STATE["weak_streak"] = 0
+        if ALERT_STATE["degraded"]:
+            ALERT_STATE["degraded"] = False
+
+
+def _sig_line(s: dict) -> str:
+    def v(k, u=""):
+        x = s.get(k)
+        return f"{x}{u}" if x is not None else "—"
+    return f"RSRP {v('rsrp')}dBm | SINR {v('sinr')}dB | RSRQ {v('rsrq')}dB | RSSI {v('rssi')}dBm"
+
+
+async def _check_signal(cfg: dict, sample: dict) -> None:
+    """افت سیگنال: RSRP زیر حد یا SINR زیر حد در چند نمونهٔ متوالی — الگوی quality.py."""
+    from ..notify.bot import notify_lte
+
+    try:
+        rsrp_min = int(cfg.get("lte_rsrp_min", -100))
+        sinr_min = int(cfg.get("lte_sinr_min", 0))
+    except (TypeError, ValueError):
+        rsrp_min, sinr_min = -100, 0
+    rsrp = sample.get("rsrp")
+    sinr = sample.get("sinr")
+    weak = (rsrp is not None and rsrp <= rsrp_min) or (sinr is not None and sinr <= sinr_min)
+
+    if weak:
+        ALERT_STATE["weak_streak"] += 1
+        if ALERT_STATE["weak_streak"] == WEAK_TRIGGER:
+            ALERT_STATE["degraded"] = True
+            which = []
+            if rsrp is not None and rsrp <= rsrp_min:
+                which.append(f"RSRP {rsrp} ≤ {rsrp_min}dBm")
+            if sinr is not None and sinr <= sinr_min:
+                which.append(f"SINR {sinr} ≤ {sinr_min}dB")
+            await notify_lte("lte_degraded",
+                             "سیگنال ضعیف شد: " + " و ".join(which) +
+                             f" ({WEAK_TRIGGER} نمونه متوالی)\n<code>{_sig_line(sample)}</code>")
+    else:
+        ALERT_STATE["weak_streak"] = 0
+        if ALERT_STATE["degraded"]:
+            ALERT_STATE["degraded"] = False
+            await notify_lte("lte_ok",
+                             f"سیگنال به حالت نرمال برگشت.\n<code>{_sig_line(sample)}</code>")
 
 
 async def _trim(retention_days: int) -> None:
