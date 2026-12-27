@@ -85,6 +85,7 @@
     <p>همه فایل‌ها در پوشه <span class="path">tools\service</span> کنار برنامه قرار دارند:</p>
     <table class="files">
       <tr><th>فایل</th><th>کار</th><th>دسترسی</th></tr>
+      <tr><td><b>install_and_run.bat</b></td><td><b>نصب یک‌کلیکی + اجرای فوری</b> — خودش Admin درخواست می‌کند، سرویس نصب و برنامه همین حالا اجرا می‌شود (پیشنهادی)</td><td><span class="warn">Administrator</span></td></tr>
       <tr><td>install.bat</td><td>نصب سرویس — اجرای خودکار در روشن شدن ویندوز</td><td><span class="warn">Administrator</span></td></tr>
       <tr><td>uninstall.bat</td><td>حذف سرویس + توقف برنامه</td><td><span class="warn">Administrator</span></td></tr>
       <tr><td>service_start.bat</td><td>اجرای دستی در پس‌زمینه (بدون پنجره)</td><td>کاربر عادی</td></tr>
@@ -98,8 +99,8 @@
       <b>۱.</b> به پوشه برنامه بروید: <span class="path">tools\service</span>
     </div>
     <div class="step">
-      <b>۲.</b> روی فایل <span class="path">install.bat</span> <b class="warn">راست‌کلیک</b> → <b>Run as Administrator</b>
-      <div class="note">⚠️ نصب سرویس حتماً با دسترسی Administrator انجام می‌شود؛ در غیر این صورت خطای «Access is denied» می‌گیرید.</div>
+      <b>۲.</b> روی فایل <span class="path"><b>install_and_run.bat</b></span> <b>دوبار کلیک</b> کنید — خودش دسترسی Administrator را درخواست می‌کند و بعد از نصب، برنامه را همان لحظه اجرا می‌کند
+      <div class="note">⚠️ روش قدیمی: راست‌کلیک روی <span class="path">install.bat</span> → Run as Administrator (فقط نصب، بدون اجرای فوری).</div>
     </div>
     <div class="step">
       <b>۳.</b> پیام موفقیت را ببینید:

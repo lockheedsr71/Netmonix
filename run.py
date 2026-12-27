@@ -6,6 +6,16 @@
 from __future__ import annotations
 
 import os
+import sys
+
+# سرویس ویندوزی با انکودینگ پیش‌فرض cp1252 بالا می‌آید؛ print فارسی کرش می‌کند.
+# قبل از هر import برنامه‌ای، stdout/stderr را به UTF-8 با fallback امن می‌بندیم.
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 import uvicorn
 

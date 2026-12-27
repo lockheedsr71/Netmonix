@@ -2,6 +2,14 @@
 
 تاریخچه تغییرات پروژه بر اساس [Keep a Changelog](https://keepachangelog.com/) — نسخه‌گذاری semver.
 
+## [1.2.2] — 2026-12-27
+
+### 🖥 سرویس ویندوزی — نصب و اجرای پایدار
+- **نصب یک‌کلیکی `install_and_run.bat`** — خودش دسترسی Administrator درخواست می‌کند، سرویس خودکار بوت را ثبت، نمونهٔ قبلی را می‌بندد و برنامه را فوراً اجرا می‌کند
+- **رفع کرش استارتاپ سرویس** — در اجرای headless/SYSTEM انکودینگ کنسول cp1252 است و اولین print فارسی برنامه با `UnicodeEncodeError` همهٔ راه‌اندازی را می‌انداخت؛ حالا `run.py` قبل از هر import، `stdout/stderr` را با `reconfigure(utf-8, errors=replace)` امن می‌کند و `service_start.bat` هم `PYTHONUTF8=1` و `PYTHONIOENCODING=utf-8` ست می‌کند
+- **رفع انکودینگ bat** — `install_and_run.bat` و `service_start.bat` با متن کاملاً ASCII بازنویسی شدند؛ متن فارسی در bat با UTF-8 روی codepage ویندوزی پارس می‌شکست (`'l' is not recognized...`)
+- راهنمای سرویس (`service-help.html`) با روش نصب جدید به‌روز شد
+
 ## [1.2.1] — 2026-12-25
 
 ### 📱 تلگرام — پایش مودم LTE

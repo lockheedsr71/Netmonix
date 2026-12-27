@@ -1,17 +1,22 @@
 @echo off
-rem NetMoniX — اجرا به‌عنوان سرویس/پس‌زمینه (بدون پنجره، بدون مرورگر)
-rem این فایل توسط Task Scheduler در راه‌اندازی ویندوز فراخوانی می‌شود.
+rem NetMoniX - service/background launcher (no window, no browser)
+rem Called by Task Scheduler at Windows boot.
 chcp 65001 >nul
 setlocal
 
-rem پوشه پروژه (دو سطح بالاتر از این اسکریپت)
+rem Project folder (two levels up from this script)
 set "PROJDIR=%~dp0..\.."
 cd /d "%PROJDIR%"
 
-rem حالت سرویس: مرورگر باز نشود
+rem Service mode: do not open the browser
 set "NETMONIX_SERVICE=1"
 
-rem ساخت پوشه لاگ
+rem Force UTF-8 stdio for Python - Persian print() must not crash
+rem when running headless as SYSTEM with cp1252 default encoding
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
+
+rem Create log folder
 if not exist logs mkdir logs
 
 rem یافتن pythonw (بدون پنجره کنسول)
